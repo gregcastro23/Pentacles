@@ -1,61 +1,76 @@
 # Prompt — Next Development Session
 
-> **Session Context:** The 3D Vessel Avatar & Agent Court subsystem, Solana Settlement Conformance, and Progressive .glb Hot-Swap systems have reached 100% feature-complete parity across all 71 canonical agents, procedural rendering, shaders, instancing, Web Audio spatial transients, live SpacetimeDB table deltas, live table melee choreography, and on-chain escrow/staking sweeps.
-> **Baseline State:** 136 passing court tests (0 skipped, 1,314 assertions) + 26 passing vessel tests (59 assertions) + 78 passing Solana tests (552 assertions across 6 suites, 1,925 total assertions). Full production build compiles cleanly with code-split court view chunks (~17.2 kB) and async GLTF/DRACO loader chunks.
-> Paste this into a fresh session at repo root (`/Users/cookingwithcastro/Desktop/Spacetimedbhackathon/Pentacles`).
+PR branch: `codex/demo-first-melee-review`, targeting `main`. The original workspace remains preserved on its existing branch.
 
----
+Updated 2026-11-28. Continue work in `/Users/cookingwithcastro/Desktop/Spacetimedbhackathon/Pentacles`.
 
-## Current Operational State (Verified & Tested)
+## Objective
 
-1. **Procedural 3D Vessel Avatar Engine (`vessel-avatar-3d.ts`, `vessel-silhouettes.ts`)**:
-   - 13 bespoke historical silhouettes (Newton, Da Vinci, Dickinson, Hypatia, Neo, etc.).
-   - `mixModularTraits(agentId, era, seed)` dynamically provisions the remaining 58 canonical agents with deterministic, era-appropriate headwear (`feather-plume`, `circlet-gem`, `crown-spikes`, `laurel-sprig`, `coiffure-ribbon`), facial accents (`wire-spectacles`, `scholar-monocle`, `philosopher-beard`, `mystic-veil`, `goatee-accent`), and collar accents (`winged-pauldrons`, `spiked-guard`, `fur-trim`, `epaulette-tassels`, `stole-brooch`).
-   - Smooth cylinder limb geometry (14–16 radial segments) with smooth normals.
-   - View-space Fresnel rim lighting hook (`attachFresnelRim`) on primary garments and torsos with shared shader program cache key `vessel-fresnel-rim`.
+Keep improving the playable demo as the first experience, with clear navigation into the rest of Pentacles. Preserve the player’s customized vessel, chart, E/S/M/S wallet, reserved entry, hand, and recorded results while exploring. Use the implementation and measured browser behavior as evidence; do not assume the rendering, multiplayer, or settlement systems are feature-complete.
 
-2. **Progressive .glb Hot-Swap & Suit Pose Override (`vessel-avatar-3d.ts`, `vessel-appearance-manifest.ts`)**:
-   - Zero-latency procedural spawn at frame 0 with background `GLTFLoader` hot-swap into live `avatarRoot`.
-   - Swaps only the inner figure child mesh (`wrapper`) while preserving `SealOrbiters`, `UnderFootResonanceRing`, and overhead HUD badges.
-   - Runs `applyVesselShadowPolicy()` and `attachFresnelRim()` on imported materials and falls back to the procedural rig if the model fails or 404s.
-   - Dynamic card-suit elemental override (`avatar.userData.attackElementOverride = element`) lets `updateVesselAvatarAnimation()` drive the matching 3D skeletal choreography (spirit thrust, essence wave sweep, matter ground slam, substance pirouette slash) and orbiter velocities, synchronizing visual combat choreography with `CourtAudioSynth`.
+Read these first rather than repeating the initial audit:
 
-3. **2D Cameo SVG Trait Parity (`vessel-appearance-manifest.ts`)**:
-   - `createVesselPortraitSvg()` renders SVG paths and circles for all modular traits, locking 2D HUD cameo cards and 3D arena models together in visual identity.
+- [Demo site flow and remaining disconnections](DEMO_SITE_FLOW.md)
+- [Training economy, recording, recovery, and ownership rules](DEMO_TRAINING_LOOP.md)
+- [Authoritative gameplay quantities](MELEE_QUANTITIES.md)
+- [Zones, factions, live admission, and observed movement](ZONES_AND_LIVE_PLAY.md)
+- [Shared seven-day replays and server rollout evidence](BOARD_ROUND_REPLAY.md)
+- [Card inspection and latest release verification](CARD_INSPECTION.md)
+- [Avatar/Court implementation](AGENT_COURT.md)
+- [Local human multiplayer acceptance](HUMAN_MULTIPLAYER.md)
 
-4. **5-Tier Instanced Shard Batching (`pentacle-arena-3d.ts`)**:
-   - `CourtSealOrbiterBatcher` transitions avatar shard orbiters to 5 tier `THREE.InstancedMesh` buffers (Copper, Bronze, Silver, Gold, Astral) when occupancy $\ge 4$.
-   - Seamlessly falls back to individual meshes when occupancy drops below 4, resetting instanced counts to 0 to prevent ghost shards.
-   - Disposes all 5 tier geometries and materials upon arena teardown.
+## Current shipped experience
 
-5. **Elemental Combat Web Audio Synth (`court-audio-synth.ts`, `pentacle-arena-3d.ts`)**:
-   - Standalone zero-dependency procedural Web Audio synthesizer mapped to the 4 ESMS elemental attack choreographies:
-     - **Spirit** (Wands): Bandpass flame crackle.
-     - **Essence** (Cups): Dual resonant harmonic wave sweep.
-     - **Matter** (Pentacles): Sub-bass pitch slam (140 Hz $\to$ 42 Hz).
-     - **Substance** (Swords): High-pass filtered noise blade slash.
+- Welcome starts with name, faction, current-moment or birth chart, customizable procedural 3D avatar, chart-distributed demo E/S/M/S, and an explicit wager. The default 0.25 of each resource becomes 0.25 Demo Pentacles; five simulated opponents match the entry. Follow `MELEE_QUANTITIES.md` and the economy implementation before changing numbers. Scoring Pentacles, entry/prize Pentacles, and resource balances are distinct.
+- The twelve-trick demo has a pinned, horizontally browsable hand, visible one-card-at-a-time historical-agent pacing, legal-card explanations, per-trick review, results, four-resource awards, saved local recordings, retry, and new deals. Reviewing cannot pay twice.
+- Explore Pentacles parks the same-page practice deal, including its entry. Resuming cannot silently fund a replacement. Page reload uses explicit unfinished-entry recovery rather than persistent active-board resumption. Other-tab recovery invalidates stale ownership.
+- The site journey links map, zones/factions, Court, My Pentacles training profile/deck/wallet, setup, chart, Star-Dex, Meld Map, pools, tutorial, and shared/local review. Classic dossier Enter pool closes the dossier and reaches the selected pool on phones.
+- Zones & factions explains all eleven territories, their actual owners, access requirements, ten faction rosters, and 71 historical agents. Ownership and participant faction are separate. Houses are open; Spire j requires House j or the previous House (wrapping I to V); Crown requires two Spires.
+- Live hands have fixed seats once dealt. Already-seated players can resume their private hand; new players request the next eligible deal and watch while waiting. Queueing does not guarantee a seat or start time. Registration and queueing remain explicit actions.
+- The map separates active seats from last-observed completed-table locations. Each historical identity has one stable marker; real newer cross-zone observations move it instead of cloning it. Reduced motion snaps to the confirmed destination. Reconnect establishes a new baseline. The guide’s deployment list lasts only this visit; it is not a persistent movement archive.
+- Shared completed-match review has exact final scores, territory outcomes, nominal versus actually credited E/S/M/S, twelve card-by-card tricks, replay, and share links. The chooser lists the newest thirty matches per zone; exact links can reach older recordings within seven days. Private opponent hands are never exposed. Historical-only avatar playback and mixed-human textual logs have different eligibility.
+- Cards have a shared variable-page inspector: artwork, current melee readings when supplied, actual collection stats, Sacred Seven, eleven stored planetary attributes, symbolism/affinities, and meanings. Hold a hand card for 450 ms or use I/F2 to inspect without playing; a short tap/Enter still plays a legal hand card. Public and collection cards open on click. Escape returns focus to the same or replacement tile. Phone detail content scrolls while navigation remains visible.
+- The card inspector uses the current referee and frozen round ladder for melee readings. Do not use the static registry’s trick power as authority; the Fool is the Excuse and cannot win. Face-down cards reveal no identity/readings. Roman-rank generated Majors and the Fool now have correct training-deck names/artwork; inspecting does not mutate the deal.
+- Procedural historical likenesses, portrait faces, faction styling, customizable player vessels, foot rings, traversal, and clash choreography already exist. See the Court docs and source before adding a new asset pipeline. A loader/fallback path is not evidence that a full external humanoid asset catalog exists.
 
-6. **Live Table Melee Choreography Bridge (`spacetimedb-bridge.ts`, `pentacle-arena-3d.ts`, `court-view.ts`)**:
-   - Maps confirmed trick winning card suits directly to ESMS elemental attack choreographies and acoustic transients.
-   - Non-blocking pedestal clash queue (`cancelContestsForZone`) fast-forwards prior stages when rapid successive tricks resolve on the same zone pedestal, preventing dropped animations or desync from live multiplayer card tables.
-   - Spectator auto-focus mode (`Follow action` toggle button `[data-action="spectate"]` in Court HUD) smoothly pans camera look-at and selects the active pedestal when live trick outcomes or arrivals occur.
+## Release and verification evidence
 
-7. **Solana Settlement & Escrow Conformance (`spacetimedb-bridge.ts`, `live-wallet-sync.ts`)**:
-   - Monitors `pentacle_conversion_escrow` and `star_stake` SpacetimeDB tables with strict integer/atom precision bounds.
-   - Formats 6-dp USDC principal and 18-dp claimed essence atoms without lossy float coercion.
-   - Propagates confirmed conversion settlements into `liveWalletSync`, refreshing seated avatars (`refreshAvatar`) and upgrading seal tiers in-place, while recording settlement events in the Ratings timeline.
+Latest frontend: [pentacles.alchm.kitchen](https://pentacles.alchm.kitchen/) and [pentacles.vercel.app](https://pentacles.vercel.app/), deployment `dpl_51TPnSZzyu9LPq8FBocSE7gP5S25`. Both returned the tested HTML SHA-256 `0026c16d8e84f65bad623f32516911e28454d66df6ed37bf51328c6986ae8b79` and all five existing security headers. `CARD_INSPECTION.md` records production navigation checks. No live player was registered, queued, fused, or reassigned during the latest browser acceptance.
 
-8. **Arrival & Contest Timeline with Multi-Category Filtering (`court-view.ts`, `court-view.css`, `spacetimedb-bridge.ts`)**:
-   - Filter bar pills (`All`, `Contests`, `Arrivals`, `Ratings`) allow players to isolate specific events without clearing active territory or text query filters.
-   - Interactive item selection aligns camera focus with chosen agents and territories.
-   - 100% accessible keyboard navigation and modal lifecycle.
+The compatible replay/reward module was published on 2026-11-27; see `BOARD_ROUND_REPLAY.md` for natural historical-match acceptance and module evidence. Its rollout supersedes older local-only wording in `HUMAN_MULTIPLAYER.md`. The latest card/zone frontend releases did not republish the database. A fresh two-human production match still has not been accepted end to end.
 
----
+Checks run in this session include the full client suite, production build/smoke, 50 focused card/navigation tests, generated training-deck tests, 139 Rust tests (one existing ignored harness), 420 JS/Rust parity cases, and a release WASM build. The complete CI-equivalent `test:all` result is recorded in the PR. Do not copy old test counts as current assertions.
 
-## Verification Commands
+Browser checks covered a real 650 ms hold retaining twelve cards and the funded entry, normal legal play afterward, public-card inspection, all 28 generated chart-card names/art, the Fool’s metadata, focus restoration, desktop and 390×844 phone layouts, live zone observations, real deployments, exact shared results with twelve tricks, and production sidebar → inspector → My Pentacles → collection inspection. Error logs were empty. Bundle warnings remain; these checks do not establish low-end-device performance.
 
-- `bun run test:court` — Runs all 136 court tests across 14 files (1,314 assertions, 0 skipped, 0 failed).
-- `bun run test:vessel` — Runs all 26 vessel and drawer lifecycle tests (59 assertions, 0 skipped, 0 failed).
-- `bun run test:solana` — Runs all 78 Solana conformance tests across 6 files (552 assertions, 0 skipped, 0 failed).
-- `bun run build` — Full production build producing `dist/` with separate `court-view` dynamic chunks (~17.2 kB) and async loader chunks.
-- `bun test` — Full repository test suite.
+Useful commands (avoid automatic environment-file loading):
+
+```sh
+bun --no-env-file run test:client
+bun --no-env-file run test:all
+bun --no-env-file run build
+bun --no-env-file run test:smoke
+bun --no-env-file run test:parity
+cargo test --locked --offline --manifest-path server/Cargo.toml
+cargo build --locked --offline --release --target wasm32-unknown-unknown --manifest-path server/Cargo.toml
+```
+
+## Next useful slices
+
+1. **Finish the two known navigation adapters.** Pool Swap/Seed passes `constId` into `openAlchmChart`, but the wrapper ignores it. Carry the requested pool into the chart or label the destination honestly. Meld Map’s “Live Game Hand” still reads legacy `window.melee`; use an explicit read-only adapter to the current practice hand and keep sample-hand labeling truthful. Preserve the paused deal and wallet throughout both routes.
+2. **Continue device and accessibility acceptance.** Check mouse/touch hold versus scroll/drag, keyboard card paging and focus return during live repaint, small-height screens, and navigating between review, Court, deck, setup, and the original practice round. Do not let inspection submit a card, fuse copies, equip a card, or create another entry.
+3. **Complete production multiplayer acceptance separately.** Use designated test identities and explicit queue/deal actions; verify private hand visibility, human turn grace, reconnect, result recording, and requeue. Historical-agent archives do not prove the production human loop. Do not silently register or play using the user’s identity.
+4. **Measure startup and rendering before optimizing.** Capture first meaningful interaction, CPU/GPU/render counts, and modest-phone behavior. Preserve shared Three.js assets, offscreen budgets, and reduced motion. The large main bundle is an observed warning, not an invented performance diagnosis.
+
+## Working and release constraints
+
+- Preserve unrelated changes. Before staging, inspect the dirty tree and PR scope; do not reset or clean the user’s workspace.
+- Git fetch encountered a broken duplicate loose ref named `main 2` on 2026-11-28. The PR was prepared in an isolated checkout to preserve the original metadata. Inspect branch/ref health before new Git operations; do not remove duplicate refs or stashes without preserving them.
+- Leave the unrelated duplicate `server/vendor/alchm-astro-core/LICENSE 2` untracked. Never include ignored database backups, environment files, credentials, node_modules, build output, or temporary deployment artifacts.
+- Temp test/release artifacts: `/private/tmp/pentacles-card-inspect-RwxBNu`; isolated PR checkout: `/private/tmp/pentacles-pr-wrKpFQ/repo`. These may disappear; repository docs and PR evidence are the durable record.
+- Deploy isolated prebuilt `dist/` output using the existing Vercel project and route/security-header config. Do not read the dataless `.vercelignore` or publish the whole dirty workspace. Confirm both production aliases and the built HTML hash after a release.
+- Reuse the current local dev server if appropriate. Use the built preview for sustained browser acceptance so HMR edits cannot interrupt the funded round. Do not infer authorization for database resets, mainnet transactions, or unrelated infrastructure changes from this handoff.
+
+## Suggested skills
+
+Use `codebase-design` for the chart/Meld read adapters, `diagnosing-bugs` for reproduced navigation or performance failures, and `code-review` for a requested review of the PR against this scope. Use `use-railway` when actually inspecting or changing Railway infrastructure. Read each applicable skill before using it; keep ordinary demo UI work local to this repository.

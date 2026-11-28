@@ -117,6 +117,7 @@ export function createVesselDocument() {
     getClientRects() { return this.isConnected ? [{}] : []; }
 
     matches(selector: string): boolean {
+      if (selector.includes(',')) return selector.split(',').some(part => this.matches(part.trim()));
       const excluded = [...selector.matchAll(/:not\(([^)]+)\)/g)];
       if (excluded.some((m) => this.matches(m[1]))) return false;
       selector = selector.replace(/:not\([^)]+\)/g, '');

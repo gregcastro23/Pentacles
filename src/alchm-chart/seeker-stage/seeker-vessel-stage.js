@@ -27,6 +27,7 @@ import {
   setVesselRimUniforms,
   pulseVesselRelics,
 } from '../../lib/agents/vessel-avatar-3d';
+import { avatarPixelRatio } from '../../lib/agents/court-resolution';
 import { SIGN_GLYPHS, SIGN_NAMES, PLANET_COLORS } from '../card-model.js';
 import { buildNatalAstrolabeData } from './seeker-rating-telemetry.js';
 import { prefersReducedMotion } from './spring-animator.js';
@@ -735,6 +736,11 @@ export class SeekerVesselStage {
     const baseFov = ARMILLARY_FRAMINGS[this.framing]?.fov || 35;
     this.camera.fov = this._computeAspectCompensatedFov(baseFov);
     this.camera.updateProjectionMatrix();
+    const dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
+    const ratio = avatarPixelRatio(width, height, Math.max(1.75, dpr), 'sharp', 4096);
+    if (typeof this.renderer.setPixelRatio === 'function') {
+      this.renderer.setPixelRatio(ratio);
+    }
     this.renderer.setSize(width, height, false);
   }
 

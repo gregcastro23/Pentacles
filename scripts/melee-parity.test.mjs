@@ -126,6 +126,7 @@ const COMPLETED = [
   "w1 w10 w14",
   "c1 c10 c14 M0",
   "M0 c3",
+  "M0! w14!",
 ];
 for (const trump of ["w", "c"]) {
   for (const no of [1, 11, 12]) {
@@ -133,12 +134,7 @@ for (const trump of ["w", "c"]) {
       add(`TRICK ${trump} ${no} | ${t}`, () => {
         const trick = cards(t).map((c, i) => ({ player: i, card: c }));
         const o = Engine.evaluateTrick(trick, SUIT_OF[trump], NEUTRAL, no);
-        // The JS engine folds the Excuse's own counters nowhere; Rust reports
-        // them separately so a caller cannot drop them. Derive the JS figure the
-        // same way — from the Excuse card itself — and compare like for like.
-        const excuseCard = trick.find((p) => p.card.is_major && Number(p.card.rank) === 0);
-        const excuseCounters = excuseCard ? Engine.counterValue(excuseCard.card) : 0;
-        return `${o.winner},${o.counters},${excuseCounters}`;
+        return `${o.winner},${o.counters},${o.excuseCounters}`;
       });
     }
   }

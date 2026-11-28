@@ -4,13 +4,22 @@ import type { VesselMantleStyle } from './vessel-appearance-manifest';
 /** A shaped, elliptical cloth surface: each section is [height, half-width, depth]. */
 export function tailoredSurface(sections: ReadonlyArray<readonly [number, number, number]>,
   folds = 0, openFront = 0): THREE.BufferGeometry {
-  const segments = 32, vertices: number[] = [], uv: number[] = [], indices: number[] = [];
-  sections.forEach(([y, width, depth], row) => {
+  const denseSections: Array<readonly [number, number, number]> = [];
+  for (let i = 0; i < sections.length; i++) {
+    denseSections.push(sections[i]);
+    if (i < sections.length - 1) {
+      const [y0, w0, d0] = sections[i];
+      const [y1, w1, d1] = sections[i + 1];
+      denseSections.push([(y0 + y1) * 0.5, (w0 + w1) * 0.5, (d0 + d1) * 0.5]);
+    }
+  }
+  const segments = 48, vertices: number[] = [], uv: number[] = [], indices: number[] = [];
+  denseSections.forEach(([y, width, depth], row) => {
     for (let column = 0; column <= segments; column++) {
       const t = column / segments, angle = openFront / 2 + t * (Math.PI * 2 - openFront);
-      const pleat = 1 + Math.cos(angle * 12) * folds * (1 - row / sections.length);
+      const pleat = 1 + Math.cos(angle * 12) * folds * (1 - row / denseSections.length);
       vertices.push(Math.sin(angle) * width * pleat, y, Math.cos(angle) * depth * pleat);
-      uv.push(t, row / (sections.length - 1));
+      uv.push(t, row / (denseSections.length - 1));
       if (row && column < segments) {
         const a = (row - 1) * (segments + 1) + column, b = row * (segments + 1) + column;
         indices.push(a, a + 1, b, a + 1, b + 1, b);

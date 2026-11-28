@@ -750,6 +750,29 @@ describe('3D Vessel Avatar Mesh & Procedural Animation System', () => {
   });
 
   describe('Dual-Pedestal Gaze IK & Base Rest Invariance (Slice B)', () => {
+    it('keeps sustained gaze within its limits and releases it without residual rotation', () => {
+      const avatar = createVesselAvatarMesh(FIXTURE_AGENTS[0], { loadPortraitFace: false });
+      const control = createVesselAvatarMesh(FIXTURE_AGENTS[0], { loadPortraitFace: false });
+      const head = avatar.userData.headGroup as THREE.Group;
+      const controlHead = control.userData.headGroup as THREE.Group;
+      const lookAtWorldPos = new THREE.Vector3(20, 20, 3);
+      for (let frame = 0; frame < 300; frame++) {
+        updateVesselAvatarAnimation(avatar, 1 / 60, frame / 60, { lookAtWorldPos });
+        updateVesselAvatarAnimation(control, 1 / 60, frame / 60);
+        if (frame >= 119) {
+          const offset = controlHead.quaternion.clone().invert().multiply(head.quaternion);
+          const gaze = new THREE.Euler().setFromQuaternion(offset, 'YXZ');
+          expect(Math.abs(gaze.y)).toBeLessThanOrEqual(0.74);
+          expect(Math.abs(gaze.x)).toBeLessThanOrEqual(0.36);
+        }
+      }
+      for (let frame = 0; frame < 180; frame++) {
+        updateVesselAvatarAnimation(avatar, 1 / 60, 5 + frame / 60);
+        updateVesselAvatarAnimation(control, 1 / 60, 5 + frame / 60);
+      }
+      expect(head.quaternion.angleTo(controlHead.quaternion)).toBeLessThan(0.000001);
+    });
+
     it('applies additive look-at IK within ±42° yaw and ±20° pitch without mutating base rest transform', () => {
       const newton = FIXTURE_AGENTS[0];
       const avatar = createVesselAvatarMesh(newton);

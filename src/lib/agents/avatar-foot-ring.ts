@@ -17,6 +17,8 @@
  */
 
 import type { RatedAgentPayload, EsmsBalances, ResonanceSurgeState } from './rating-contract';
+import { FACTION_HEX_COLORS } from './historical-agent-identity.js';
+export { FACTION_HEX_COLORS };
 
 export interface FootRingUniformValues {
   uTime: number;
@@ -240,19 +242,6 @@ void main() {
 `;
 
 /** Faction canonical colors (0..9) matching PLANET_COLORS */
-export const FACTION_HEX_COLORS: string[] = [
-  '#ff9800', // 0: Sun
-  '#e0e0e0', // 1: Moon
-  '#00daf3', // 2: Mercury
-  '#f6cf83', // 3: Venus
-  '#f44336', // 4: Mars
-  '#4caf50', // 5: Jupiter
-  '#cd7f32', // 6: Saturn
-  '#00e5ff', // 7: Uranus
-  '#7986cb', // 8: Neptune
-  '#9c27b0', // 9: Pluto
-];
-
 /**
  * Pure function: Convert hex color to normalized [r, g, b] in [0, 1] without Three.js dependency
  */

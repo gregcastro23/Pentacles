@@ -526,6 +526,20 @@ export const MeleeQueue = __t.object("MeleeQueue", {
 });
 export type MeleeQueue = __Infer<typeof MeleeQueue>;
 
+export const MeleeReplay = __t.object("MeleeReplay", {
+  tableId: __t.u64(),
+  zoneId: __t.u8(),
+  resolvedAt: __t.timestamp(),
+  replayJson: __t.string(),
+});
+export type MeleeReplay = __Infer<typeof MeleeReplay>;
+
+export const MeleeReplayIndex = __t.object("MeleeReplayIndex", {
+  zoneId: __t.u8(),
+  matchesJson: __t.string(),
+});
+export type MeleeReplayIndex = __Infer<typeof MeleeReplayIndex>;
+
 export const MeleeResult = __t.object("MeleeResult", {
   tableId: __t.u64(),
   zoneId: __t.u8(),
@@ -567,6 +581,13 @@ export const MeleeResult = __t.object("MeleeResult", {
   fallbackTurns: __t.u16(),
 });
 export type MeleeResult = __Infer<typeof MeleeResult>;
+
+export const MeleeReward = __t.object("MeleeReward", {
+  tableId: __t.u64(),
+  resolvedAt: __t.timestamp(),
+  rewardJson: __t.string(),
+});
+export type MeleeReward = __Infer<typeof MeleeReward>;
 
 export const MeleeSeat = __t.object("MeleeSeat", {
   seatId: __t.u64(),

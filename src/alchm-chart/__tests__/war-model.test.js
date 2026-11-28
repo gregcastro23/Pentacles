@@ -123,7 +123,7 @@ t("canAccessZone & accessRefusalReason gate access correctly", () => {
 
   // Spire 0 (zone 5) needs House 0 or House 4
   assert.equal(canAccessZone(5, SAT, zoneOwners), false);
-  assert.equal(accessRefusalReason(5, SAT, zoneOwners), "Spire 0 is out of reach — Saturn must hold an adjacent House first.");
+  assert.equal(accessRefusalReason(5, SAT, zoneOwners), "Spire I is out of reach — Saturn must hold an adjacent House first.");
 
   zoneOwners[0] = SAT; // Saturn holds House 0
   assert.equal(canAccessZone(5, SAT, zoneOwners), true);
@@ -167,38 +167,18 @@ t("buildTables normalizes melee table, seat, and play manifests", () => {
   assert.equal(m.byZone[2].tableId, 1);
 });
 
-t("roundClock determines phase and progress for 60s and 120s tables", () => {
+t("roundClock reports authoritative state without inventing round phases", () => {
   const baseTime = 1700000000000;
-  const agentTable = { tableId: 1, openedAt: baseTime, hasHuman: false, state: "Seated" };
-
-  // 5s in -> muster
-  const c1 = roundClock(agentTable, baseTime + 5000);
-  assert.equal(c1.phase, "muster");
-  assert.equal(c1.secondsRemaining, 55);
-
-  // 12s in -> seating
-  const c2 = roundClock(agentTable, baseTime + 12000);
-  assert.equal(c2.phase, "seating");
-
-  // 30s in -> play
-  const c3 = roundClock(agentTable, baseTime + 30000);
-  assert.equal(c3.phase, "play");
-
-  // 57s in -> resolve
-  const c4 = roundClock(agentTable, baseTime + 57000);
-  assert.equal(c4.phase, "resolve");
-
-  // resolved state
-  const resolvedTable = { tableId: 1, openedAt: baseTime, resolvedAt: baseTime + 58000, hasHuman: false, state: "Resolved" };
-  const c5 = roundClock(resolvedTable, baseTime + 65000);
-  assert.equal(c5.phase, "resolved");
-  assert.equal(c5.progressPct, 100);
-
-  // human table (120s) at 70s -> play
-  const humanTable = { tableId: 2, openedAt: baseTime, hasHuman: true, state: "Seated" };
-  const c6 = roundClock(humanTable, baseTime + 70000);
-  assert.equal(c6.phase, "play");
-  assert.equal(c6.totalDuration, 120);
+  const agentTable = { tableId: 1, openedAt: baseTime, state: "Seated" };
+  for (const age of [5000, 12000, 30000, 57000, 120000]) {
+    const clock = roundClock(agentTable, baseTime + age);
+    assert.equal(clock.phase, "play");
+    assert.equal(clock.secondsRemaining, null);
+    assert.equal(clock.label, 'Awaiting server play');
+  }
+  const resolved = roundClock({ ...agentTable, state: 'Resolved', resolvedAt: baseTime + 58000 }, baseTime + 65000);
+  assert.equal(resolved.phase, 'resolved');
+  assert.equal(resolved.progressPct, 100);
 });
 
 t("factionArchetype returns all 10 combat doctrines and tags seats", () => {

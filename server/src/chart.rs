@@ -431,11 +431,6 @@ pub const OBLIQUITY_DEG: f64 = 23.439291;
 /// fall back to Whole Sign there rather than emit garbage cusps.
 pub const POLAR_CIRCLE_DEG: f64 = 66.5;
 
-/// Default birthplace latitude when none was supplied — New York, NY
-/// (40.7128, -74.0060). Only the latitude feeds Placidus; the RAMC is recovered
-/// from the chart's MC, so no longitude is needed here.
-pub const DEFAULT_LAT_DEG: f64 = 40.7128;
-
 /// Fixed-point iterations per Placidus cusp. Placidus converges in well under
 /// ten; thirty is deep past convergence and keeps the result deterministic and
 /// numerically identical to the Unity mirror.
@@ -586,11 +581,7 @@ pub fn populate_houses(chart: &mut NatalChart) {
         return;
     }
 
-    let lat = if chart.birth_lat == 0.0 && chart.birth_lon == 0.0 {
-        DEFAULT_LAT_DEG // no birthplace supplied → New York
-    } else {
-        chart.birth_lat
-    };
+    let lat = chart.birth_lat; // (0, 0) is a valid birthplace, not a missing-value sentinel.
     let (cusps, system) =
         compute_house_cusps(chart.ascendant, chart.midheaven, lat, OBLIQUITY_DEG);
     chart.house_cusps = Some(cusps.to_vec());
@@ -1094,6 +1085,14 @@ mod tests {
         };
         populate_houses(&mut c);
         c
+    }
+
+    #[test]
+    fn zero_coordinates_preserve_equatorial_houses() {
+        let c = chart(4200, 20400, 0.0, 0.0, true, vec![]);
+        let (expected, system) = compute_house_cusps(4200, 20400, 0.0, OBLIQUITY_DEG);
+        assert_eq!(c.house_cusps, Some(expected.to_vec()));
+        assert_eq!(c.house_system, system);
     }
 
     fn approx(a: f32, b: f32) {

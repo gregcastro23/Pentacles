@@ -4,6 +4,7 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import fs from "node:fs";
 import vm from "node:vm";
+import "../public/arcanaTrickEngine.js";
 import { createVesselDocument } from "./helpers/vessel-dom";
 
 // ---- browser globals, shared by every module under test ---------------------
@@ -29,6 +30,7 @@ const { liveStandings, warDecan } = await import("../src/net/live-standings.js")
 const { normalizeSqlResult } = await import("../src/net/sats-json.js");
 const { MeleeTableInstance } = await import("../src/alchm-chart/melee-table.js");
 const { FactionWarInstance } = await import("../src/alchm-chart/faction-war.js");
+const { practiceLegalCards, continuePracticeRound } = await import("../src/alchm-chart/practice-round.js");
 
 const flush = async () => { for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 0)); };
 const PLANETS = ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"];
@@ -75,7 +77,7 @@ describe("liveStandings", () => {
     expect(venus.score).toBe(200 + 5 + 500);
     expect(live.ranked.map((f: any) => f.id).slice(0, 2)).toEqual([3, 4]);
     expect(live.ranked[0].rank).toBe(1);
-    expect(mars.zonesHeld).toEqual([{ zoneId: 0, name: "House 0", control: 300 }]);
+    expect(mars.zonesHeld).toEqual([{ zoneId: 0, name: "House I", control: 300 }]);
     expect(live.decanIsCurrent).toBe(true);
   });
 
@@ -102,6 +104,8 @@ const banner: any = document.createElement("div");
 banner.setAttribute("id", "decan-status-banner");
 document.body.appendChild(container);
 document.body.appendChild(banner);
+const roundCount = document.createElement('span'); roundCount.id = 'lra-count-badge'; document.body.appendChild(roundCount);
+const roundChips = document.createElement('div'); roundChips.id = 'lra-chips-list'; document.body.appendChild(roundChips);
 
 const ledgerPayloads: any[] = [];
 let sunLon = 171.17; // decan 17
@@ -128,7 +132,7 @@ const realSetInterval = globalThis.setInterval;
   recentRounds: [{ roundId: 9, zoneId: 1 }],
 }));
 (globalThis as any).setInterval = () => 0;
-const { installDashboards, ledgerHistoryOnly } = await import("../src/net/dashboards.js");
+const { installDashboards, ledgerHistoryOnly, renderLiveRoundsBar } = await import("../src/net/dashboards.js");
 installDashboards();
 (globalThis as any).setInterval = realSetInterval;
 await flush();
@@ -248,26 +252,24 @@ describe("client.js simulation gate", () => {
 
 // ---- 5. Practice melees never touch the live war ------------------------------
 describe("practice melee gate", () => {
-  function finishPractice(isLive: boolean) {
-    const fw: any = Object.create(FactionWarInstance.prototype);
-    Object.assign(fw, {
-      spacetime: { isLive }, PN: PLANETS, myFaction: 0, myIdentity: "0xme", paint() {},
-      data: { zones: [{ zone_id: 3, owner: 4, control: 500 }] },
-    });
-    const table: any = {
-      tableId: 9003, zoneId: 3, trumpSuit: "wands", currentTrick: 12, isPractice: true, ladder: {}, plays: [], trickPlays: [],
-      seats: [
-        { seatId: 1, faction: 0, handle: "You", isHuman: true, score: 50, hand: [{ card_id: 1, suit: "wands", rank: 5, played: false }] },
-        { seatId: 2, faction: 4, handle: "Newton", isHuman: false, score: 10, hand: [] },
-      ],
-    };
+  function finishPractice(isLive: boolean, isolatedPractice = false) {
+    const fw: any = new FactionWarInstance({ spacetime: { isLive }, myFaction: 0, myIdentity: "0xme", practiceSeed: 71 });
+    fw.paint = () => {};
+    fw.data.zones = [{ zone_id: 3, owner: 4, control: 500 }];
+    const table: any = fw._createPracticeTable(3, {});
+    table.isolatedPractice = isolatedPractice;
     const recorded: any[] = [];
     win.state = {
       map: Array.from({ length: 11 }, (_, i) => ({ zone_id: i, kind: i < 5 ? "house" : "spire", owner: i === 3 ? 4 : null, control: i === 3 ? 500 : 0 })),
       recordRoundResult: (r: any) => { recorded.push(r); },
     };
     toasts.length = 0;
-    fw._handlePracticeCardPlay(table, 1, { setData() {} });
+    const engine = (globalThis as any).ArcanaTrickEngine;
+    for (let trick = 1; trick <= 12; trick++) {
+      if (table.reviewPending) continuePracticeRound(table, engine);
+      const human = table.seats.find((seat: any) => seat.isHuman);
+      fw._handlePracticeCardPlay(table, practiceLegalCards(table, human, engine)[0].card_id, { setData() {} });
+    }
     return { table, recorded, fw };
   }
 
@@ -277,15 +279,41 @@ describe("practice melee gate", () => {
     expect(recorded.length).toBe(0);
     expect(win.state.map[3]).toEqual({ zone_id: 3, kind: "house", owner: 4, control: 500 });
     expect(fw.data.zones[0]).toEqual({ zone_id: 3, owner: 4, control: 500 });
-    expect(table.practiceOutcome).toEqual({ winnerFaction: 0, controlShift: 0, capturedZone: false, recorded: false });
-    expect(toasts.at(-1)).toContain("don't move the live war");
+    expect(table.practiceOutcome).toEqual({ winnerFaction: table.seats.find((seat: any) => String(seat.seatId) === table.practiceReward.winnerSeatId).faction, controlShift: 0, capturedZone: false, recorded: false });
+    expect(table.practiceReward.status).toBe("demo");
   });
 
-  test("offline: plays into the local simulation as before", () => {
+  test("offline: demo rewards stay separate from the persistent war", () => {
     const { table, recorded } = finishPractice(false);
-    expect(recorded.length).toBe(1);
-    expect(win.state.map[3].control).not.toBe(500);
-    expect(table.practiceOutcome.recorded).toBe(true);
+    expect(recorded.length).toBe(0);
+    expect(win.state.map[3].control).toBe(500);
+    expect(table.practiceOutcome.recorded).toBe(false);
+    expect(table.demoSession.rounds.some((round: any) => round.practiceId === table.practiceId)).toBe(true);
+  });
+  test('guest practice changes no persistent war state even when disconnected', () => {
+    const {table, recorded} = finishPractice(false, true);
+    expect(table.state).toBe('Resolved');
+    expect(recorded).toEqual([]);
+    expect(win.state.map[3].control).toBe(500);
+    expect(table.practiceOutcome.recorded).toBe(false);
+  });
+});
+
+describe('honest round entry states', () => {
+  test('empty, active and disconnected states do not invent live tables', () => {
+    spacetime.isLive = true;
+    spacetime.emit('melee_table', []); spacetime.emit('melee_seat', []);
+    expect(roundCount.textContent).toBe('No active live rounds');
+    expect(roundChips.textContent).toContain('practice');
+    expect(roundChips.querySelectorAll('button').length).toBe(0);
+    spacetime.emit('melee_table', [{ table_id: 55, zone_id: 3, round_index: 8, state: 'Playing', seat_count: 6 }]);
+    expect(roundCount.textContent).toBe('1 Live Round');
+    expect(roundChips.textContent).toContain('Watch');
+    spacetime.isLive = false; renderLiveRoundsBar();
+    expect(roundCount.textContent).toBe('Live rounds disconnected');
+    expect(roundChips.querySelectorAll('button').length).toBe(0);
+    spacetime.isLive = true;
+    spacetime.emit('melee_table', []);
   });
 });
 
@@ -327,12 +355,13 @@ describe("settlement panel", () => {
     expect(fetch.mock.calls[0]).toEqual([42]);
     const t = text();
     expect(t).toContain("Faction Mars Triumphs");
-    expect(t).toContain("Settled on chain · Table #42 · 2026-10-13 12:30 UTC");
+    expect(t).toContain("Game server record · Table #42 · 2026-10-13 12:30 UTC");
     expect(t).toContain("(+120 control)");
     expect(t).toContain("Saturn 30 → Mars 50 · captured from Saturn");
     expect(t).toContain("0.0500");
-    expect(t).toContain("ESMS to Ada");
-    expect(t).toContain("150 pts"); // the chain's final score, not the live seat's 140
+    expect(t).toContain("per-resource credit unavailable");
+    expect(t).not.toContain("ESMS to Ada");
+    expect(t).toContain("150 Pentacles"); // the chain's final score, not the live seat's 140
     expect(t).toContain("-40");
     expect(t).toContain("ASOL turns 2 (1 fallback)");
     for (const p of PLACEHOLDERS) expect(t).not.toContain(p);
@@ -346,13 +375,14 @@ describe("settlement panel", () => {
     await flush();
     expect(text()).toContain("Void Table");
     expect(text()).toContain("no control moved");
-    expect(text()).toContain("No ESMS paid");
+    expect(text()).toContain("no ESMS credited");
   });
 
   test("a missing or unreadable row shows no made-up numbers", async () => {
     const missing = render(resolved, async () => null);
     await flush();
-    expect(missing.text()).toContain("no settled result on chain");
+    expect(missing.text()).toContain("waiting for the exact settled result; retrying shortly");
+    expect(missing.text()).toContain("Retry result");
     const failed = render(resolved, async () => { throw new Error("sql 500"); });
     await flush();
     expect(failed.text()).toContain("couldn't read the settled result");
@@ -362,10 +392,10 @@ describe("settlement panel", () => {
     }
   });
 
-  test("practice and unsettled tables never query the chain", () => {
+  test("practice and unsettled tables never query a stored settlement", () => {
     const fetch = mock(async () => result());
     const practice = render({ ...resolved, isPractice: true, practiceOutcome: { controlShift: 0, recorded: false } }, fetch);
-    expect(practice.text()).toContain("not recorded on chain");
+    expect(practice.text()).toContain("no live resource credit or server settlement");
     expect(practice.text()).toContain("don't move the live war");
     const playing = render({ ...resolved, state: "Playing" }, fetch);
     playing.mt.showSettlement = true;

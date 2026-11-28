@@ -413,6 +413,7 @@
     let winningIndex = 0;
     let highestPwr = -1;
     let excusePlayer = null;
+    let excuseCounters = 0;
     const capturedCards = [];
     let counters = 0;
 
@@ -423,6 +424,7 @@
       // Handle The Fool (0) / The Excuse
       if (card.is_major && Number(card.rank) === EXCUSE_ARCANA) {
         excusePlayer = play.player;
+        excuseCounters = counterValue(card);
         continue; // Does not compete for trick power, goes to owner
       }
 
@@ -451,6 +453,7 @@
       capturedCards,
       counters,
       excusePlayer,
+      excuseCounters,
       climaxBonus: trickNumber === 12 ? 10 : 0
     };
   }
@@ -689,7 +692,8 @@
     }
 
     // 15. The Solar Heart: Three 6s (Tiphareth Triad across any suits) (60 pts)
-    const allSixes = minors.filter(c => Number(c.rank) === 6);
+    const allSixes = [...new Map(minors.filter(c => Number(c.rank) === 6)
+      .map(c => [String(c.suit).toLowerCase(), c])).values()];
     if (allSixes.length >= 3) {
       melds.push({
         id: "the_solar_heart",
@@ -1429,8 +1433,8 @@
   }
 
   // ── 10 Astrological Combat Archetypes ──────────────────────────────────────
-  function archetypeMovePicker(faction, hand, ledSuit, trick = [], ladder = {}, trickNumber = 1) {
-    const trumpSuit = (trick.length > 0 && trick[0].card && trick[0].card.suit) || "wands";
+  function archetypeMovePicker(faction, hand, ledSuit, trick = [], ladder = {}, trickNumber = 1,
+    trumpSuit = (trick.length > 0 && trick[0].card && trick[0].card.suit) || "wands") {
     const legalOptions = getLegalMoves(hand, ledSuit, trumpSuit, trick, ladder)
       .filter((m) => m.legal)
       .map((m) => m.card);
@@ -1622,7 +1626,7 @@
       counters.set(winner, (counters.get(winner) ?? 0) + gained);
       if (res.excusePlayer !== null && res.excusePlayer !== undefined) {
         const ex = res.excusePlayer;
-        counters.set(ex, (counters.get(ex) ?? 0) + counterValue({ is_major: true, rank: 0 }));
+        counters.set(ex, (counters.get(ex) ?? 0) + res.excuseCounters);
       }
       leader = order.indexOf(winner) >= 0 ? order.indexOf(winner) : leader;
       finalTrickWinner = winner;

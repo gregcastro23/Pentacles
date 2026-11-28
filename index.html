@@ -56,164 +56,100 @@
   </div>
 
   <!-- ===================== ONBOARDING OVERLAY ===================== -->
-  <div id="onboarding-overlay" class="overlay-fullscreen">
-
-    <!-- Starfield Background Layer -->
-    <div class="ob-stars-layer" aria-hidden="true">
-      <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
-        <defs><radialGradient id="obStarG"><stop offset="0%" stop-color="white"/><stop offset="100%" stop-color="transparent"/></radialGradient></defs>
-        <circle cx="10%" cy="20%" r="1" fill="url(#obStarG)" opacity="0.8"/>
-        <circle cx="30%" cy="60%" r="0.5" fill="white" opacity="0.3"/>
-        <circle cx="50%" cy="10%" r="1.2" fill="url(#obStarG)" opacity="0.6"/>
-        <circle cx="70%" cy="80%" r="0.8" fill="white" opacity="0.4"/>
-        <circle cx="90%" cy="30%" r="1" fill="url(#obStarG)" opacity="0.7"/>
-        <circle cx="15%" cy="85%" r="0.5" fill="white" opacity="0.2"/>
-        <circle cx="85%" cy="15%" r="0.7" fill="white" opacity="0.5"/>
-        <circle cx="45%" cy="45%" r="1" fill="url(#obStarG)" opacity="0.9"/>
-        <circle cx="65%" cy="55%" r="0.6" fill="white" opacity="0.35"/>
-        <circle cx="25%" cy="40%" r="0.8" fill="url(#obStarG)" opacity="0.55"/>
-      </svg>
-    </div>
-
-    <!-- Constellation faint traces -->
-    <div class="ob-constellation-traces" aria-hidden="true">
-      <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
-        <path d="M 50 100 L 150 250 L 100 400" stroke="rgba(216,180,106,0.15)" stroke-width="0.5" fill="none"/>
-        <path d="M 850 150 L 950 300 L 900 500" stroke="rgba(216,180,106,0.15)" stroke-width="0.5" fill="none"/>
-        <path d="M 200 700 L 350 850 L 500 800" stroke="rgba(216,180,106,0.15)" stroke-width="0.5" fill="none"/>
-      </svg>
-    </div>
-
-    <!-- Corner Ornaments (desktop) -->
-    <div class="ob-corner ob-corner-tl"></div>
-    <div class="ob-corner ob-corner-tr"></div>
-    <div class="ob-corner ob-corner-bl"></div>
-    <div class="ob-corner ob-corner-br"></div>
-
-    <!-- Scroll Container -->
+  <div id="onboarding-overlay" class="overlay-fullscreen" role="dialog" aria-modal="true" aria-labelledby="ob-welcome-title">
+    <div class="ob-stars-layer" aria-hidden="true"></div>
     <div class="ob-scroll-container">
-
-      <!-- Hero Header -->
       <header class="ob-hero">
-        <!-- Golden nebula glow behind emblem -->
-        <div class="ob-nebula-glow" aria-hidden="true"></div>
-
-        <!-- Pentacle Star Emblem (reuses the game's own pentagram geometry) -->
-        <svg viewBox="0 0 200 200" class="ob-pentacle-emblem" aria-label="Pentacle star emblem">
-          <defs>
-            <radialGradient id="obPentGlow" cx="50%" cy="50%" r="55%">
-              <stop offset="0%" stop-color="rgba(241,219,161,0.25)"/>
-              <stop offset="100%" stop-color="rgba(0,0,0,0)"/>
-            </radialGradient>
-            <linearGradient id="obGoldStroke" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#f1dba1"/>
-              <stop offset="100%" stop-color="#d8b46a"/>
-            </linearGradient>
-          </defs>
-          <circle cx="100" cy="100" r="90" fill="url(#obPentGlow)"/>
-          <circle cx="100" cy="100" r="80" fill="none" stroke="url(#obGoldStroke)" stroke-width="1.5" opacity="0.6"/>
-          <!-- Pentagram star, same proportions as the game map -->
-          <polygon points="100,18 118.5,72.8 179.3,72.8 130.3,109.8 149,164.5 100,131.8 51,164.5 69.7,109.8 20.7,72.8 81.5,72.8"
-                   fill="none" stroke="url(#obGoldStroke)" stroke-width="2" stroke-linejoin="round"/>
-          <!-- Inner crown pentagon -->
-          <polygon points="118.5,72.8 130.3,109.8 100,131.8 69.7,109.8 81.5,72.8"
-                   fill="rgba(216,180,106,0.08)" stroke="url(#obGoldStroke)" stroke-width="1" stroke-linejoin="round" opacity="0.6"/>
-        </svg>
-
-        <h1 class="ob-title">Pentacles</h1>
-
-        <!-- Ornamental Divider -->
-        <div class="ob-divider">
-          <span class="ob-divider-line"></span>
-          <span class="ob-divider-diamond"></span>
-          <span class="ob-divider-line"></span>
-        </div>
-
-        <p class="ob-subtitle">Enter your birth chart to forge your celestial deck and join the astral war.</p>
+        <div class="ob-brand"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><path d="M50 7 76 86 8 37H92L24 86Z"/></svg><span>Pentacles</span><span class="ob-brand-tag">The celestial card melee</span></div>
+        <p class="ob-eyebrow">A seat at the table is waiting</p>
+        <h1 class="ob-title" id="ob-welcome-title">Your first melee starts here.</h1>
+        <p class="ob-subtitle">Make your player. Meet the historical agents. Learn the game one trick at a time.</p>
       </header>
 
-      <!-- Registration Card -->
-      <div class="onboarding-window">
-        <!-- Top gold accent line -->
-        <div class="ob-card-accent ob-card-accent-top"></div>
-
-        <div id="onboarding-step-1" style="display: flex; flex-direction: column; gap: 16px;">
-          <div class="form-group">
-            <label for="ob-handle" class="ob-label">Name / Cryptonym</label>
-            <input type="text" id="ob-handle" class="ob-input" placeholder="e.g. ArcturusSeeker" value="CelestialSeeker">
+      <div class="ob-setup-layout">
+        <section class="ob-avatar-panel" aria-labelledby="ob-avatar-title">
+          <div class="ob-stage-heading"><h2 id="ob-avatar-title">Your astral vessel</h2><span>Customizable 3D avatar</span></div>
+          <div id="ob-avatar-preview" class="ob-avatar-preview" aria-label="Your player’s 3D avatar">
+            <div id="ob-avatar-fallback" class="ob-avatar-placeholder"><span aria-hidden="true">✦</span><p>Your vessel is taking shape…</p></div>
           </div>
+          <p id="ob-avatar-status" class="ob-avatar-status" role="status">Choose your look below. You can change it later.</p>
+          <div class="ob-round-facts" aria-label="Your first round"><span><strong>12</strong> tricks to learn</span><span><strong>5</strong> historical opponents</span><span><strong>E · S · M · S</strong> demo rewards</span></div>
+          <p class="ob-stage-note">Your first round is practice. Every trick has a card-by-card review, and your demo rewards stay with your local player.</p>
+        </section>
 
-          <div class="form-group">
-            <label for="ob-date" class="ob-label">Birth Date</label>
-            <div class="ob-input-icon-wrap">
-              <span class="ob-input-icon">📅</span>
-              <input type="date" id="ob-date" class="ob-input ob-input-with-icon" value="1998-05-14">
+        <div class="onboarding-window">
+          <div id="onboarding-step-1" style="display:flex; flex-direction:column; gap:16px;">
+            <div class="ob-card-heading"><span class="ob-step-marker">01 / Your player</span><h2>Make it yours.</h2><p>Start with this moment’s sky, or bring your birth chart.</p></div>
+            <div class="ob-player-basics">
+              <div class="form-group"><label for="ob-handle" class="ob-label">Player name / cryptonym</label><input type="text" id="ob-handle" class="ob-input" placeholder="Seeker" maxlength="32" autocomplete="nickname"></div>
+              <div class="form-group"><label for="ob-faction" class="ob-label">Your faction</label><select id="ob-faction" class="ob-input"><option value="0">☉ Sun</option><option value="1">☽ Moon</option><option value="2">☿ Mercury</option><option value="3">♀ Venus</option><option value="4">♂ Mars</option><option value="5">♃ Jupiter</option><option value="6">♄ Saturn</option><option value="7">♅ Uranus</option><option value="8">♆ Neptune</option><option value="9">♇ Pluto</option></select></div>
             </div>
-          </div>
 
-          <div class="form-row">
-            <div class="form-group">
-              <label for="ob-time" class="ob-label">Birth Time</label>
-              <div class="ob-input-icon-wrap">
-                <span class="ob-input-icon">🕐</span>
-                <input type="time" id="ob-time" class="ob-input ob-input-with-icon" value="14:30">
+            <fieldset class="ob-chart-choice"><legend>Your celestial chart</legend>
+              <label class="ob-chart-option"><input type="radio" id="ob-chart-current" name="ob-chart-source" value="moment" checked><span><strong>This moment’s chart</strong><small>Ready now · no personal details needed</small></span><span class="ob-choice-tag">Quick play</span></label>
+              <label class="ob-chart-option"><input type="radio" id="ob-chart-birth" name="ob-chart-source" value="birth"><span><strong>My birth chart</strong><small>Use your birth date, time, and place</small></span></label>
+            </fieldset>
+            <div class="ob-chart-capture"><p id="ob-chart-source-summary" role="status">A snapshot of the current sky will shape your starting deck.</p><button type="button" id="ob-refresh-moment" class="ob-text-button">Refresh moment</button></div>
+
+            <details id="ob-birth-details" class="ob-setup-details" hidden>
+              <summary>Birth details</summary>
+              <div class="ob-details-body">
+                <div class="form-group"><label for="ob-date" class="ob-label">Birth date</label><input type="date" id="ob-date" class="ob-input"></div>
+                <div class="form-row"><div class="form-group"><label for="ob-time" class="ob-label">Birth time</label><input type="time" id="ob-time" class="ob-input"></div><div class="form-group ob-check-field"><label for="ob-unknown-time"><input type="checkbox" id="ob-unknown-time" onchange="document.getElementById('ob-time').disabled=this.checked"> Time unknown</label></div></div>
+                <div class="form-group"><label for="ob-timezone" class="ob-label">Birth timezone</label><input type="text" id="ob-timezone" class="ob-input" placeholder="e.g. America/New_York" autocomplete="off"></div>
+                <details class="ob-clock-details"><summary>Clock-change ambiguity</summary><label for="ob-offset" class="ob-label">UTC offset at birth, only if needed</label><input type="text" id="ob-offset" class="ob-input" placeholder="e.g. -04:00"></details>
+                <div class="form-row"><div class="form-group"><label for="ob-lat" class="ob-label">Birthplace latitude</label><input type="number" id="ob-lat" class="ob-input" step="any" min="-90" max="90" placeholder="e.g. 40.7128"></div><div class="form-group"><label for="ob-lon" class="ob-label">Birthplace longitude (east +)</label><input type="number" id="ob-lon" class="ob-input" step="any" min="-180" max="180" placeholder="e.g. -74.0060"></div></div>
+                <p class="ob-helper-text">Your game chart uses approximate astronomical placements. Unknown time uses local noon without an ascendant bonus. Your birthplace does not change your live map location.</p>
+                <p id="ob-input-status" role="alert" class="ob-helper-text"></p>
               </div>
-            </div>
-            <div class="form-group">
-              <label for="ob-loc" class="ob-label">Location (City)</label>
-              <input type="text" id="ob-loc" class="ob-input" placeholder="e.g. New York, US" value="New York, US">
-            </div>
+            </details>
+
+            <details id="ob-customize-details" class="ob-setup-details"><summary><span>Customize your 3D avatar</span><small>Shape, features, relic & colors</small></summary>
+              <div class="ob-details-body">
+                <div class="form-row"><div class="form-group"><label for="ob-avatar-body" class="ob-label">Vessel style</label><select id="ob-avatar-body" class="ob-input"><option value="robe">Astral robe</option><option value="coat">Voyager coat</option><option value="armor">Guardian armor</option></select></div><div class="form-group"><label for="ob-avatar-hair" class="ob-label">Hair style</label><select id="ob-avatar-hair" class="ob-input"><option value="short">Short</option><option value="long">Long</option><option value="bun">Bun</option><option value="shaved">Shaved</option></select></div></div>
+                <div class="form-row"><div class="form-group"><label for="ob-avatar-height" class="ob-label">Stature</label><input type="range" id="ob-avatar-height" min="0.88" max="1.12" step="0.01" value="1" aria-describedby="ob-avatar-height-help"><small id="ob-avatar-height-help" class="ob-helper-text">Compact ↔ Tall</small></div><div class="form-group"><label for="ob-avatar-build" class="ob-label">Build</label><input type="range" id="ob-avatar-build" min="0.82" max="1.18" step="0.01" value="1" aria-describedby="ob-avatar-build-help"><small id="ob-avatar-build-help" class="ob-helper-text">Slender ↔ Broad</small></div></div>
+                <div class="form-row"><div class="form-group"><label for="ob-avatar-face" class="ob-label">Face shape</label><select id="ob-avatar-face" class="ob-input"><option value="soft">Soft</option><option value="oval" selected>Oval</option><option value="angular">Angular</option></select></div><div class="form-group"><label for="ob-avatar-face-accent" class="ob-label">Face detail</label><select id="ob-avatar-face-accent" class="ob-input"><option value="none">None</option><option value="glasses">Round glasses</option><option value="goatee">Goatee</option><option value="beard">Full beard</option></select></div></div>
+                <div class="form-row"><div class="form-group"><label for="ob-avatar-headwear" class="ob-label">Headwear</label><select id="ob-avatar-headwear" class="ob-input"><option value="none">None</option><option value="gem">Gem circlet</option><option value="crown">Astral crown</option><option value="plume">Feather plume</option><option value="ribbon">Hair ribbon</option></select></div><div class="form-group"><label for="ob-avatar-relic" class="ob-label">Held relic</label><select id="ob-avatar-relic" class="ob-input"><option value="astrolabe">Astrolabe</option><option value="prism">Crystal prism</option><option value="phial">Luminous phial</option><option value="quill">Book & quill</option></select></div></div>
+                <div class="ob-color-grid"><label for="ob-avatar-garment"><input type="color" id="ob-avatar-garment" value="#314f73"><span>Garment</span></label><label for="ob-avatar-trim"><input type="color" id="ob-avatar-trim" value="#e5c47a"><span>Trim</span></label><label for="ob-avatar-skin"><input type="color" id="ob-avatar-skin" value="#bd865f"><span>Skin tone</span></label><label for="ob-avatar-hair-color"><input type="color" id="ob-avatar-hair-color" value="#35251e"><span>Hair color</span></label><label for="ob-avatar-eyes"><input type="color" id="ob-avatar-eyes" value="#8be4ff"><span>Eye glow</span></label></div>
+                <p class="ob-helper-text">See every change on your vessel. Your look stays with you in the melee demo and rematches.</p>
+                <button type="button" id="ob-avatar-reset" class="ob-text-button">Reset avatar appearance</button>
+              </div>
+            </details>
+
+            <section class="ob-demo-entry" aria-label="Chart resources and demo wager">
+              <div class="ob-entry-heading"><strong id="ob-esms-title">Your chart’s 24 demo ESMS</strong><span id="ob-pentacles-balance">0 Pentacles</span></div>
+              <div id="ob-demo-recovery" class="ob-entry-recovery" hidden>
+                <p>An unfinished demo entry is saved. It may still be playing in another tab. Recovering it ends that entry and returns its four resources. Completed match recordings are kept.</p>
+                <div><button type="button" id="ob-demo-recover" class="ob-text-button">Recover unfinished entry</button><button type="button" id="ob-demo-refresh" class="ob-text-button">Refresh wallet</button></div>
+              </div>
+              <div id="ob-esms-allocation" class="ob-esms-allocation" aria-live="polite"></div>
+              <details class="ob-entry-details"><summary id="ob-entry-summary">Forge .25 Pentacles · review your wager</summary>
+                <div class="ob-entry-body">
+                  <p id="ob-esms-basis">Sun and Moon carry extra weight; a known birth time adds an Ascendant bonus.</p>
+                  <label for="ob-entry-stake">Your demo stake</label><select id="ob-entry-stake" class="ob-input"><option value="0.25">0.25 Pentacles · 0.25 of each E/S/M/S</option><option value="0.5">0.50 Pentacles · 0.50 of each E/S/M/S</option><option value="1">1.00 Pentacle · 1.00 of each E/S/M/S</option></select>
+                  <p id="ob-entry-quote"></p><p id="ob-demo-wallet"></p>
+                  <button type="button" id="ob-esms-collect" class="ob-text-button">Collect chart ESMS</button>
+                  <p>Training recipe: 1 of each E/S/M/S → 1 Demo Pentacle. Five simulated opponents match your stake; the winner takes the pot plus an ESMS award. Closing an unfinished round refunds your resources. After a reload, recover its saved entry here. A new training collection unlocks after each completed match.</p>
+                </div>
+              </details>
+            </section>
+            <p id="ob-setup-status" role="alert" class="ob-setup-status"></p>
+            <button type="button" class="btn btn-welcome-practice" id="ob-practice-btn"><span id="ob-play-label">Collect, forge & play <span aria-hidden="true">→</span></span><small id="ob-play-detail">0.25 each E/S/M/S → 0.25 Pentacles · 12 tricks</small></button>
+            <p class="ob-start-note">No account needed. Local demo points have no cash value.</p>
+            <div class="ob-secondary-actions"><button type="button" class="ob-text-button" id="ob-explore-btn">Explore demo</button><span aria-hidden="true">·</span><button type="button" class="ob-text-button" id="ob-learn-btn">How to play</button></div>
+            <details class="ob-live-options ob-setup-details"><summary>Ready for live play?</summary><div class="ob-details-body"><p class="ob-helper-text">Preview your chart and choose an eligible faction before registering your live player. Live registration stores your chart privately for this identity.</p><button type="button" class="btn btn-welcome-start" id="ob-start-btn" onclick="calculateNatalOnboarding()"><span class="btn-start-label">Preview live player</span><span class="btn-start-subtext">Review your chart before registering</span></button></div></details>
           </div>
 
-          <div class="form-row" style="align-items: flex-end;">
-            <div class="form-group">
-              <label for="ob-lat" class="ob-label">Observer Latitude</label>
-              <input type="number" id="ob-lat" class="ob-input" step="0.0001" min="-90" max="90" value="40.7128">
-            </div>
-            <div class="form-group">
-              <label for="ob-lon" class="ob-label">Longitude (east +)</label>
-              <input type="number" id="ob-lon" class="ob-input" step="0.0001" min="-180" max="180" value="-74.0060">
-            </div>
-            <button class="btn ob-locate-btn" onclick="useMyLocation()" title="Anchor the live star map to where you stand">📍 Locate</button>
+          <div id="onboarding-step-2" style="display:none; flex-direction:column; gap:16px;">
+            <div class="ob-card-heading"><span class="ob-step-marker">02 / Live player</span><h2>Planetary alignments</h2><p>Choose from your chart’s three highest-scoring factions.</p></div>
+            <p id="ob-chart-summary" class="ob-helper-text"></p><p id="ob-registration-status" role="status" aria-live="polite" class="ob-helper-text"></p>
+            <button type="button" class="btn" id="ob-back-btn" onclick="editNatalOnboarding()">Edit player setup</button>
+            <div id="faction-picks-grid" class="faction-choices-grid"></div>
+            <button type="button" id="faction-confirm-btn" class="btn btn-welcome-start" disabled onclick="confirmFactionOnboarding()"><span class="btn-start-label">Confirm live registration</span></button>
           </div>
-
-          <p class="ob-helper-text">The observer anchors the live sky: every naked-eye star above your horizon — from the ascendant to the edge of the sky — is mapped into the Pentacle.</p>
-
-          <!-- Celestial Suit Art Band -->
-          <div class="ob-celestial-band">
-            <img src="/assets/suits/wands.jpg" alt="Wands" class="ob-suit-icon"/>
-            <img src="/assets/suits/cups.jpg" alt="Cups" class="ob-suit-icon"/>
-            <div class="ob-band-center-sigil">✦</div>
-            <img src="/assets/suits/swords.jpg" alt="Swords" class="ob-suit-icon"/>
-            <img src="/assets/suits/pentacles.jpg" alt="Pentacles" class="ob-suit-icon"/>
-            <div class="ob-band-overlay"></div>
-          </div>
-
-          <!-- CTA Button -->
-          <button type="button" class="btn btn-welcome-start" id="ob-start-btn" onclick="calculateNatalOnboarding()">
-            <span class="btn-start-label">Start</span>
-            <span class="btn-start-subtext">Claim your Deck</span>
-          </button>
         </div>
-
-        <!-- Step 2: Faction Selection -->
-        <div id="onboarding-step-2" style="display: none; flex-direction: column; gap: 16px;">
-          <h3 class="title-orn">Planetary Alignments</h3>
-          <p style="font-size: 13px; color: var(--dim);">Your chart's dignity scores recommendation choices. Choose your planetary faction:</p>
-          
-          <div id="faction-picks-grid" class="faction-choices-grid">
-            <!-- Populated by JS -->
-          </div>
-
-          <button type="button" id="faction-confirm-btn" class="btn btn-welcome-start" disabled onclick="confirmFactionOnboarding()">
-            <span class="btn-start-label" style="font-size: 15px;">Confirm Allegiance & Mint Deck ⚔</span>
-          </button>
-        </div>
-
-        <!-- Bottom gold accent line -->
-        <div class="ob-card-accent ob-card-accent-bottom"></div>
       </div>
-
+      <footer class="ob-welcome-footer"><span>Read the sky. Play your hand.</span><span>Every trick is a lesson.</span></footer>
     </div>
   </div>
 
@@ -257,6 +193,7 @@
         <div id="sky-status" style="align-self:center; font-size:11px; color:var(--gold-bright); text-shadow:0 2px 4px #000; letter-spacing:0.04em; pointer-events:none;"></div>
         <div class="hud-btn-group">
           <div class="hud-nav-primary">
+            <button class="btn" id="zones-guide-btn" onclick="if(window.openZoneGuide) window.openZoneGuide()" title="Understand territories, agents, factions, and available rounds">Zones &amp; factions</button>
             <button class="btn" id="agent-court-btn" onclick="openAgentCourt()" title="Explore 3D agents and territories on the Pentacle">✧ 3D Agent Court</button>
             <button class="btn" id="melee-manifold-btn" data-legacy-id="faction-war-btn" onclick="openFactionWar()" title="Open Live Melee Manifold War Table">⚔ Melee Manifold</button>
             <button class="btn" id="my-pentacles-btn" onclick="openMyPentacles()" title="Open your full celestial deck, loadout manager, and natal profile">✦ My Pentacles</button>
@@ -264,7 +201,8 @@
             <button class="btn" id="meld-map-btn" onclick="if(window.MeldMapUI) window.MeldMapUI.open()" title="Open Sacred Tree of Life Meld Map &amp; Rules Codex">🌳 Meld Map</button>
             <button class="btn" id="alchm-chart-btn" onclick="openAlchmChart()" title="Open Alchm Chart & Planetary Ephemeris">✦ Alchm Chart</button>
           </div>
-          <div class="hud-nav-divider"></div>
+          <details class="hud-nav-more">
+          <summary class="btn">View &amp; sound</summary>
           <div class="hud-nav-utility">
             <button class="btn" id="toggle-sidebars-btn" onclick="toggleSidebars()" title="Toggle sidebars for wide planetarium sky view">⛶ Focus Sky</button>
             <button class="btn" id="reset-view-btn" style="display:none;" onclick="resetCameraView()">🔍 Reset View</button>
@@ -272,6 +210,23 @@
             <button class="btn" onclick="toggleARMode()">📹 Toggle AR Mode</button>
             <button class="btn" id="observatory-btn" style="display:none;" onclick="openAdminTelemetry()">🔭 Observatory</button>
           </div>
+          </details>
+        </div>
+      </div>
+
+      <!-- Live Pentacles Rounds Access Point Bar -->
+      <div id="live-rounds-access-bar" class="live-rounds-access-bar" role="region" aria-label="Live Pentacles rounds">
+        <div class="lra-left">
+          <span class="lra-dot" id="lra-status-dot" aria-hidden="true"></span>
+          <span class="lra-title">PENTACLES ROUNDS</span>
+          <span class="lra-count" id="lra-count-badge" role="status">Connecting to live rounds…</span>
+        </div>
+        <div class="lra-chips" id="lra-chips-list">
+          <span class="lra-empty">Practice is available while live tables load.</span>
+        </div>
+        <div class="lra-actions">
+          <button type="button" class="btn lra-btn-play" onclick="if(window.openPracticeRound) window.openPracticeRound()" title="Play 12 tricks against historical agents without joining a live queue">Play practice</button>
+          <button type="button" class="btn lra-btn-all" onclick="openFactionWar()" title="View all 11 zone tables and faction queues">⚔ All Rounds</button>
         </div>
       </div>
 

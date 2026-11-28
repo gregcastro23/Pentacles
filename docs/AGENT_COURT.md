@@ -1,5 +1,9 @@
 # Agent Court
 
+Human live-round verification and the turn-grace correction are documented in
+[HUMAN_MULTIPLAYER.md](HUMAN_MULTIPLAYER.md). This local test pass preserves the
+avatar models, historical identity rules, real-zone placement and replay work.
+
 The map's **3D Agent Court** button opens an interactive view of the existing
 eleven-zone arena and procedural agent models. The next UX priority was making
 those models discoverable and inspectable in the game: previously the arena
@@ -259,10 +263,14 @@ The main Pentacles sky board renders every participating historical agent from
 actual game seats. There are no faction representatives or champion markers.
 `BoardParticipantFeed` joins `melee_seat` to `melee_table` for the current zone,
 and the seat's occupant identity to `agent_chart` for canonical identity.
-Only Mustering or Seated tables appear; resolved, deleted and unknown-state tables,
-human seats, unknown NPCs and unseated historical roster entries are excluded.
+The default feed includes Mustering, Seated, and Playing tables. As of 2026-11-28,
+the sky map opts into completed-table observations as well: active seats and
+last-observed locations have separate labels and counts. Deleted and unknown-state
+tables, human seats, unknown NPCs and unseated historical roster entries are excluded.
 Zone ownership is not a placement input: participants can play in neutral or
-opposing territory. Each seat has its own avatar; multiple agents share a zone.
+opposing territory. Each historical identity has one marker at its newest observed
+location; multiple agents share a zone. New confirmed deployments move that marker
+between zones. See [zone and live-play behavior](ZONES_AND_LIVE_PLAY.md).
 
 Seat anchors lie inside the real pentagram polygons and use the same projection
 as the SVG sky board. The layer shares its 30 Hz clock, tracks orbit/lean/zoom,
@@ -457,3 +465,92 @@ Validation: `bun run test:court` passes 201 tests across 24 files (5,530 asserti
 `bun run test:all` passes cleanly, `cargo test --locked --manifest-path server/Cargo.toml`
 passes 127 tests (1 ignored), and `bun run build` succeeds. Browser verification
 confirmed both Overview and Top view pentacle geometry with zero console errors.
+
+## Catalog ratings and face shading — 2026-11-15
+
+The board inspector now shows the real ASOL catalog baseline for all 71 canonical
+historical agents while their live ratings are pending. Overall, archetype, the
+seven ratings, four elemental values and named baseline seals carry individual
+**Catalog** labels. A source note distinguishes baseline elements and seals from
+verified wallet holdings and earned live seals. Live values replace only the
+sections they measure; measured zero balances, empty seal lists and explicitly
+stale readings remain intact. Surge still says **Awaiting live sky** until a
+measured reading arrives.
+
+`presentVesselInspector` applies this fallback only to canonical historical NPCs
+in live mode. It leaves the authoritative payload, combat, seal orbiters and foot
+rings unchanged; humans, unknown identities and example mode cannot inherit it.
+The frozen catalog is a local projection of the upstream roster and rating
+functions, with a recorded source hash. It requires no runtime API or ledger
+access. See [catalog reproduction instructions](AGENT_RATING_FEED.md#inspector-catalog-baseline).
+
+Portrait faces use one gentle, angle-limited normal-smoothing pass without
+changing their measured vertex positions. Existing iris and pupil meshes use
+clearcoat reflections for corneal highlights. The board and preview share warm
+key/bounce and cool rim lighting, using the existing local studio environment.
+This adds no portrait texture, inference request, transparent eye shell or shadow
+pass. On taller desktop layouts the preview stays visible while metrics scroll;
+phones retain the single-column layout and sticky identity header. The current
+preview uses the shared sharp pixel budget, capped at 4 million pixels and 2×
+density, while retaining its 15 Hz clock and hidden/reduced-motion behavior.
+
+Validation on 2026-11-15: `bun run test:court` passes all 201 tests across 24 files
+(5,936 assertions), including catalog parity for all 71 identities, payload
+isolation, partial/live/stale precedence, measured zero preservation and face
+normal/vertex integrity. `bun run build` succeeds for both entry points; existing
+main/Three chunk-size warnings remain. Browser checks at 1280×720 and 390×844
+covered catalog, synthetic live and synthetic partial readings, face rotation,
+the complete mobile metric list without horizontal overflow, Escape focus return
+and preview-canvas removal. No browser errors were reported. These checks used
+the local board fixture without network or gameplay writes.
+
+## Board characters and melee continuity — 2026-11-16
+
+The main map's existing full-body characters now share canonical historical
+identity and faction colors with melee seats. Board labels show name, overall
+rating source (`CAT` for catalog, `OVR` for live ratings) and score. Overlapping
+labels yield to focused, hovered or reacting characters without hiding their
+models or removing their keyboard targets. The searchable roster retains every
+participant and includes current round activity.
+
+The board feed also observes public `melee_play` and `melee_trick` rows. New card
+plays trigger the existing articulated attack pose with the card's elemental
+accent; a confirmed trick win triggers the victory pose. These brief reactions
+use the board's existing animation clock and also appear in the selected model
+preview. Initial and reconnect snapshots prime the feed without replaying past
+actions. Reduced motion keeps poses still. Private hands, predicted winners and
+gameplay writes are not part of this projection.
+
+The inspector shows round and trick progress, trump, last observed card, tricks
+won, counters and meld points alongside the portrait, vessel and rating metrics.
+Watching a character opens their exact table in their current zone; if that
+table's rows are still loading, the handoff waits instead of opening a practice
+round. Closing a melee view immediately disposes its renderer. During play, the
+view reuses one canvas and WebGL context across score and card updates.
+
+Melee seats show the same local historical portraits and faction colors as the
+map/profile. Unknown and human identities keep their existing fallback. Missing
+private hand data no longer looks like a confirmed empty hand. Narrow phones use
+a two-column seat layout so six names and portraits remain visible without
+overlap; desktop retains the orbital layout. These changes require no new
+dependencies, paid APIs or rendering service.
+
+Validation: the full `bun run test:client` suite passes, including 207 court tests
+across 24 files (6,117 assertions). `bun run test:smoke` and `bun run build` pass;
+existing main/Three bundle-size warnings remain. Browser checks at 1280px and
+390px covered 24 synthetic board participants, card-play and confirmed-win
+reactions, matching inspector metrics, exact six-seat table handoff, portrait
+rendering, focus return and canvas disposal. The main page's avatar layer mounts
+and connects to SpacetimeDB; that database had no active historical seats during
+verification. Visual round checks used the explicitly labeled board fixture and
+did not create live seats or submit gameplay actions.
+
+## Main-board recorded rounds — 2026-11-17
+
+The main map now has opt-in playback for the latest complete all-historical
+round, with the existing full-body characters in their recorded zone, ordered
+card/trick reactions, pause/seek controls, provenance labels, and return to live.
+Guest exploration and a scrollable map layout make this reachable before deck
+creation. Real retained rounds were verified on the main page as well as the
+synthetic fixture. See [BOARD_ROUND_REPLAY.md](BOARD_ROUND_REPLAY.md) for the data
+contract, cost constraints, 210-test court verification, and remaining work.

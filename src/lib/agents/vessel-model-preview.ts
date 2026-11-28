@@ -4,7 +4,8 @@ import { createVesselAvatarMesh, disposeVesselAvatar, refreshVesselFromPayload, 
 import { FACTION_HEX_COLORS } from './avatar-foot-ring';
 import { createVesselStudioEnvironment, createVesselStudioLights } from './vessel-studio-lighting';
 import { frameVesselPreview, vesselFigureBounds, type VesselPreviewView } from './vessel-preview-framing';
-import { courtPixelRatio } from './court-resolution';
+import { SHARP_PIXEL_BUDGET, courtPixelRatio } from './court-resolution';
+import type { BoardElement } from './board-melee';
 
 /** One full-detail figure, allocated only while its inspector is open; no extra RAF. */
 export class VesselModelPreview {
@@ -30,10 +31,11 @@ export class VesselModelPreview {
   private pointer?: { id: number; x: number };
 
   constructor(private host: HTMLElement, payload: RatedAgentPayload, private onAvailability?: (available: boolean) => void) {
-    this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
+    this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setClearColor(0, 0);
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1;
+    this.renderer.toneMappingExposure = 1.08;
     const canvas = this.renderer.domElement;
     canvas.addEventListener('webglcontextlost', event => {
       event.preventDefault(); if (this.destroyed) return;
@@ -123,18 +125,20 @@ export class VesselModelPreview {
     setVesselRimUniforms(this.avatar, { intensity: .12 }); this.setView(this.view);
   }
 
-  render(time: number, reducedMotion: boolean) {
+  render(time: number, reducedMotion: boolean, reaction?: { state: 'victory' | 'contest-attack'; element?: BoardElement; start: number }) {
     if (this.destroyed || this.lost) return;
     const width = this.host.clientWidth, height = this.host.clientHeight, density = window.devicePixelRatio || 1;
     if (!width || !height || !this.intersecting || document.hidden) { this.last = 0; return; }
     if (width !== this.width || height !== this.height || density !== this.density) {
       this.width = width; this.height = height; this.density = density;
-      this.renderer.setPixelRatio(courtPixelRatio(width, height, Math.max(1.5, density), 650_000, this.renderer.capabilities.maxTextureSize));
+      this.renderer.setPixelRatio(courtPixelRatio(width, height, Math.max(2, density), SHARP_PIXEL_BUDGET, this.renderer.capabilities.maxTextureSize));
       this.renderer.setSize(width, height);
       this.camera.aspect = width / height; frameVesselPreview(this.camera, this.bounds); this.dirty = true;
     }
     if (!this.dirty && (reducedMotion || time - this.last < 66)) return;
-    if (!reducedMotion) updateVesselAvatarAnimation(this.avatar, this.last ? Math.min(.1, (time - this.last) / 1000) : 0, time / 1000, 'idle');
+    this.avatar.userData.attackElementOverride = reaction?.element;
+    if (!reducedMotion) updateVesselAvatarAnimation(this.avatar, this.last ? Math.min(.1, (time - this.last) / 1000) : 0,
+      reaction ? (time - reaction.start) / 1000 : time / 1000, reaction?.state ?? 'idle');
     this.last = time; this.dirty = false; this.renderer.render(this.scene, this.camera);
   }
 

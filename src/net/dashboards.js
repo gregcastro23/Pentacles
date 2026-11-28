@@ -1,3 +1,4 @@
+import { zoneName as zoneTitleById } from '../shared/zone-name.js'
 // ============================================================
 // Pentacles — live Faction & Zone dashboards (Phase 5)
 // ============================================================
@@ -25,8 +26,132 @@ let zoneCache = null
 let starCache = null
 let standingCache = null // faction_war_standing rows; null until the first sync
 let warStateCache = null // war_state rows
+let meleeTableCache = null
+let meleeSeatCache = null
+let meleeQueueCache = null
+let meleeTrickCache = null
 let origLeaderboard = null
 let origZones = null
+
+function normalizeTableState(rawState) {
+  if (!rawState) return 'Mustering'
+  if (typeof rawState === 'string') return rawState
+  if (typeof rawState.tag === 'string') return rawState.tag
+  const keys = Object.keys(rawState)
+  return keys.length ? keys[0] : 'Mustering'
+}
+
+export function summarizeZoneRound(zid) {
+  const zoneId = Number(zid) || 0
+  const tables = (meleeTableCache || []).filter((t) => Number(t.zone_id ?? t.zoneId) === zoneId)
+  const myIdent = String(window.state?.identity || spacetime?.identity || '')
+  const queueRows = (meleeQueueCache || []).filter((q) => Number(q.zone_id ?? q.zoneId) === zoneId)
+  const isQueued = Boolean(myIdent && queueRows.some((q) => String(q.identity) === myIdent))
+
+  if (!tables.length) {
+    return {
+      zoneId,
+      hasTable: false,
+      isLive: false,
+      isSeated: false,
+      isQueued,
+      queueCount: queueRows.length,
+    }
+  }
+
+  const sorted = [...tables].sort((a, b) => {
+    const aLive = normalizeTableState(a.state) !== 'Resolved' ? 1 : 0
+    const bLive = normalizeTableState(b.state) !== 'Resolved' ? 1 : 0
+    if (aLive !== bLive) return bLive - aLive
+    return Number(b.table_id ?? b.tableId ?? 0) - Number(a.table_id ?? a.tableId ?? 0)
+  })
+  const chosen = sorted[0]
+  const tableId = String(chosen.table_id ?? chosen.tableId ?? 0)
+  const state = normalizeTableState(chosen.state)
+  const isLive = state !== 'Resolved'
+  const seats = (meleeSeatCache || []).filter((s) => String(s.table_id ?? s.tableId) === tableId)
+  const isSeated = Boolean(myIdent && seats.some((s) => Boolean(s.is_human ?? s.isHuman) && String(s.occupant) === myIdent))
+  const tricks = (meleeTrickCache || []).filter((tr) => String(tr.table_id ?? tr.tableId) === tableId)
+  const trickNumber = Math.min(12, tricks.length + 1)
+
+  return {
+    zoneId,
+    hasTable: true,
+    tableId,
+    roundIndex: Number(chosen.round_index ?? chosen.roundIndex ?? 1),
+    state,
+    isLive,
+    seatCount: Number(chosen.seat_count ?? chosen.seatCount ?? seats.length),
+    trickNumber,
+    isSeated,
+    isQueued,
+    queueCount: queueRows.length,
+  }
+}
+
+export function preferredRoundZone() {
+  for (let zid = 0; zid < 11; zid++) {
+    const s = summarizeZoneRound(zid)
+    if (s.isLive && s.isSeated) return zid
+  }
+  for (let zid = 0; zid < 11; zid++) {
+    const s = summarizeZoneRound(zid)
+    if (s.isQueued) return zid
+  }
+  if (window.state?.selectedZone != null) return Number(window.state.selectedZone)
+  for (let zid = 0; zid < 11; zid++) {
+    const s = summarizeZoneRound(zid)
+    if (s.isLive) return zid
+  }
+  return 0
+}
+
+export function renderLiveRoundsBar() {
+  const countBadge = document.getElementById('lra-count-badge')
+  const chipsHost = document.getElementById('lra-chips-list')
+  if (!countBadge || !chipsHost) return
+
+  const ready = spacetime.isLive && meleeTableCache !== null && meleeSeatCache !== null
+    && (!spacetime.isApplied || (spacetime.isApplied('melee_table') && spacetime.isApplied('melee_seat')))
+  const summaries = ready ? Array.from({ length: 11 }, (_, zid) => summarizeZoneRound(zid)) : []
+  const activeRounds = summaries.filter((s) => s.isLive)
+  const seatedRound = summaries.find((s) => s.isLive && s.isSeated)
+  const queuedRound = summaries.find((s) => s.isQueued)
+
+  document.getElementById('lra-status-dot')?.classList.toggle('is-live', ready && activeRounds.length > 0)
+  if (!spacetime.isLive) {
+    countBadge.textContent = 'Live rounds disconnected'
+  } else if (!ready) {
+    countBadge.textContent = 'Loading live rounds…'
+  } else if (seatedRound) {
+    countBadge.textContent = `★ Seated in ${zoneTitleById(seatedRound.zoneId)} · Trick ${seatedRound.trickNumber}/12`
+  } else if (queuedRound) {
+    countBadge.textContent = `✓ Queued in ${zoneTitleById(queuedRound.zoneId)} · ${activeRounds.length} Live`
+  } else if (activeRounds.length > 0) {
+    countBadge.textContent = `${activeRounds.length} Live Round${activeRounds.length === 1 ? '' : 's'}`
+  } else {
+    countBadge.textContent = 'No active live rounds'
+  }
+
+  const displayRounds = activeRounds.slice().sort((a,b) => Number(b.isSeated) - Number(a.isSeated)).slice(0, 5)
+  if (!displayRounds.length) {
+    chipsHost.innerHTML = '<span class="lra-empty">Play a practice round now, or browse zones to join a live queue.</span>'
+    return
+  }
+
+  chipsHost.innerHTML = displayRounds
+    .map((r) => {
+      const zName = zoneTitleById(r.zoneId)
+      const label = r.isLive
+        ? `⚔ ${zName} · R${r.roundIndex} (${r.trickNumber}/12 · ${r.seatCount} Seats)${r.isSeated ? ' ★' : ''}`
+        : r.isQueued
+          ? `✓ ${zName} · Queued`
+          : `⚔ ${zName} · View`
+      const cls = 'lra-chip' + (r.isLive ? ' is-live' : '') + (r.isSeated ? ' is-seated' : '')
+      return `<button type="button" class="${cls}" onclick="if(window.openLiveRound) window.openLiveRound(${r.zoneId}, { mode: 'watch' })">${r.isSeated ? 'Resume · ' : 'Watch · '}${label}</button>`
+    })
+    .join('')
+}
 
 // ---- Server-side Decan Ledger sync (Railway) ------------------------------
 const FEEDER_BACKEND_URL = (typeof window !== 'undefined' && window.FEEDER_BACKEND_URL)
@@ -184,13 +309,19 @@ function renderZonesListLive() {
         const ownerStr = owner != null ? `${PLANET_GLYPHS[owner]} ${PLANET_NAMES[owner]}` : 'Neutral'
         const fillCol = owner != null ? PLANET_COLORS[owner] : '#6a6c84'
         const kind = kindName(z.kind)
-        const zoneName = kind === 'house' ? `House ${zid}` : kind === 'spire' ? `Spire ${zid}` : 'Crown Zenith'
+        const zoneName = zoneTitleById(zid)
         const control = Number(z.control) || 0
         const valPercent = ((control + 1000) / 2000) * 100
         const wIdx = (zid + Math.floor(season / 72)) % WEATHERS.length
         const stars = starsByRegion.get(zid) || 0
         const held = heldByRegion.get(zid) || 0
         const selected = window.state?.selectedZone === zid
+        const rSummary = summarizeZoneRound(zid)
+        const roundBadgeText = rSummary.isLive
+          ? `⚔ LIVE R${rSummary.roundIndex} · Trick ${rSummary.trickNumber}/12 · ${rSummary.seatCount} Seats${rSummary.isSeated ? ' · ★ SEATED' : ''}`
+          : rSummary.isQueued
+            ? `✓ QUEUED FOR NEXT DEAL (${rSummary.queueCount})`
+            : 'No active live round'
         return `<div class="panel" style="padding:10px; cursor:pointer; border-color:${selected ? 'var(--gold-bright)' : 'var(--line)'}" onclick="selectZone(${zid})">
           <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:bold;">
             <span>${zoneName}</span><span style="color:${fillCol}">${ownerStr}</span>
@@ -202,12 +333,20 @@ function renderZonesListLive() {
             ★ ${stars} stars overhead${held > 0 ? ` · ${held} claimed` : ''}
           </div>
           <div class="control-meter-bar"><div class="control-meter-fill" style="width:${valPercent}%; background:${fillCol};"></div></div>
+          <div class="zone-round-row">
+            <span class="zone-round-badge ${rSummary.isLive ? 'is-live' : ''}">${roundBadgeText}</span>
+            <span class="zone-round-btns">
+              <button type="button" class="zone-round-btn" onclick="event.stopPropagation(); if(window.openLiveRound) window.openLiveRound(${zid}, { mode: 'watch' })">${rSummary.isLive ? (rSummary.isSeated ? 'Resume live round' : 'Watch live round') : 'View zone'}</button>
+              <button type="button" class="zone-round-btn is-play" onclick="event.stopPropagation(); if(window.openPracticeRound) window.openPracticeRound(${zid})">Practice</button>
+            </span>
+          </div>
         </div>`
       })
       .join('')
 }
 
 function repaintIfLive() {
+  renderLiveRoundsBar()
   if (!spacetime.isLive) return
   renderLeaderboardLive()
   renderZonesListLive()
@@ -244,12 +383,33 @@ export function installDashboards() {
     warStateCache = rows
     repaintIfLive()
   })
+  spacetime.subscribe('melee_table', (rows) => {
+    meleeTableCache = rows
+    repaintIfLive()
+  })
+  spacetime.subscribe('melee_seat', (rows) => {
+    meleeSeatCache = rows
+    repaintIfLive()
+  })
+  spacetime.subscribe('melee_queue', (rows) => {
+    meleeQueueCache = rows
+    repaintIfLive()
+  })
+  spacetime.subscribe('melee_trick', (rows) => {
+    meleeTrickCache = rows
+    repaintIfLive()
+  })
   // Faction dossier pages read the same chain-only board while live.
   window.Pentacles = window.Pentacles || {}
   window.Pentacles.liveStandings = currentLiveStandings
+  window.Pentacles.summarizeZoneRound = summarizeZoneRound
+  window.Pentacles.preferredRoundZone = preferredRoundZone
+  renderLiveRoundsBar()
 
   // When the connection flips live, switch the panels over.
   spacetime.onStatus((s) => {
+    if (s !== 'live') meleeTableCache = meleeSeatCache = meleeQueueCache = meleeTrickCache = null
+    renderLiveRoundsBar()
     if (s === 'live') {
       try { window.renderLeaderboard(); window.renderZonesList() } catch {}
       syncServerDecanLedger()

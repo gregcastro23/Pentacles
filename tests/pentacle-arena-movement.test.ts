@@ -1,10 +1,49 @@
 import { describe, expect, it } from 'bun:test';
 import * as THREE from 'three';
 import { PentacleArena3D, LEY_LINE_CONNECTIONS, getLeyLineRoute } from '../src/lib/agents/pentacle-arena-3d';
-import { FIXTURE_AGENTS } from '../src/lib/agents/rating-contract';
+import { FIXTURE_AGENTS, SACRED_STAT_KEYS } from '../src/lib/agents/rating-contract';
 import { liveWalletSync } from '../src/lib/agents/live-wallet-sync';
 
 describe('Pentacle arena movement and lifecycle', () => {
+  it('assembles unregistered historical IDs with canonical pending data and reuses normalized identities', async () => {
+    liveWalletSync.clearCache();
+    const arena = new PentacleArena3D();
+    try {
+      await arena.animateZoneContest(0, 'soc', 'isaac-newton');
+      expect(arena.avatarRegistry.size).toBe(0);
+      const contest = arena.animateZoneContest(0, 'socrates', 'isaac-newton');
+      const socrates = arena.avatarRegistry.get('socrates')!;
+      expect(socrates.payload.handle).toBe('Socrates');
+      expect(socrates.payload.faction).toBe(2);
+      expect(socrates.payload.factionName).toBe('Mercury');
+      expect(Object.keys(socrates.payload.ratings).sort()).toEqual([...SACRED_STAT_KEYS].sort());
+      expect(Object.values(socrates.payload.ratings).every(value => value === 25)).toBe(true);
+      expect(socrates.payload.archetype.primary).toBeDefined();
+      expect(socrates.payload.ovr).toBe(25);
+      expect(socrates.payload.isPlaceholder).toBe(true);
+      expect(socrates.payload.esms).toEqual({ spirit: 0, essence: 0, matter: 0, substance: 0 });
+      expect(socrates.payload.seals).toHaveLength(0);
+      expect(socrates.payload.surge.active).toBe(false);
+      arena.update(0.45);
+      expect(socrates.group.userData.animationState).toBe('contest-attack');
+      arena.update(1.8);
+      await contest;
+      expect(socrates.group.userData.animationState).toBe('idle');
+
+      const repeated = arena.animateZoneContest(0, ' SOCRATES ', ' Sir Isaac Newton ');
+      arena.update(0.45);
+      expect(socrates.group.userData.animationState).toBe('contest-attack');
+      arena.update(1.8);
+      await repeated;
+      expect(arena.avatarRegistry.size).toBe(2);
+      expect(arena.avatarRegistry.get('socrates')!.group === socrates.group).toBe(true);
+      expect(arena.scene.children.filter(child => child.userData.agentId === 'socrates')).toHaveLength(1);
+    } finally {
+      arena.destroy();
+      liveWalletSync.clearCache();
+    }
+  });
+
   it('keeps pedestal selection and badge state on the latest live payload', () => {
     const arena = new PentacleArena3D();
     arena.placeAvatarOnZone(0, FIXTURE_AGENTS[0]);

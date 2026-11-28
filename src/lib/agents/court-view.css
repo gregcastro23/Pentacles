@@ -203,3 +203,19 @@
 .pk-court-relic strong { display: block; margin-top: 4px; color: #e4d3b2; font-weight: 500; font-size: 12px; }
 @media (min-width: 651px) and (max-width: 900px) { .pk-court-body { grid-template-columns: minmax(0, 1fr) 300px; } .pk-court-agent-identity img { width: 58px; height: 58px; } }
 @media (max-width: 650px) { .pk-court-agent-identity img { width: 64px; height: 64px; } .pk-court-agent-identity h3 { font-size: 18px; } }
+.pk-court-rounds-btn { border: 1px solid rgba(134, 239, 172, 0.45) !important; background: rgba(20, 62, 42, 0.45) !important; color: #bbf7d0 !important; font-weight: 600; }
+.pk-court-rounds-btn:hover { background: rgba(34, 197, 94, 0.3) !important; border-color: #86efac !important; }
+.pk-court-round-panel { margin-top: 10px; padding: 12px; border-radius: 10px; border: 1px solid rgba(216, 180, 106, 0.28); background: rgba(12, 18, 32, 0.85); display: flex; flex-direction: column; gap: 8px; }
+.pk-court-round-head { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #f1dba1; }
+.pk-court-round-dot { width: 8px; height: 8px; border-radius: 999px; background: #9aa0b0; display: inline-block; }
+.pk-court-round-dot.is-live { background: #4ade80; box-shadow: 0 0 8px rgba(74, 222, 128, 0.8); }
+.pk-court-round-meta { margin: 0; font-size: 11.5px; color: #cbd5e1; line-height: 1.45; }
+.pk-court-round-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pk-court-round-chip { padding: 4px 8px; border-radius: 999px; border: 1px solid rgba(134, 239, 172, 0.4); background: rgba(20, 62, 42, 0.38); color: #bbf7d0; font-size: 11px; cursor: pointer; }
+.pk-court-round-chip:hover { background: rgba(34, 197, 94, 0.28); }
+.pk-court-round-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pk-court-round-btn { padding: 7px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 600; cursor: pointer; text-align: center; }
+.pk-court-round-btn.is-watch { border: 1px solid rgba(134, 239, 172, 0.45); background: rgba(20, 62, 42, 0.38); color: #bbf7d0; }
+.pk-court-round-btn.is-watch:hover { background: rgba(34, 197, 94, 0.28); }
+.pk-court-round-btn.is-play { border: 1px solid rgba(246, 207, 131, 0.7); background: linear-gradient(135deg, rgba(246, 207, 131, 0.24), rgba(216, 154, 62, 0.32)); color: #fff6dc; }
+.pk-court-round-btn.is-play:hover { background: linear-gradient(135deg, rgba(246, 207, 131, 0.36), rgba(216, 154, 62, 0.45)); }

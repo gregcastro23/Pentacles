@@ -3718,6 +3718,9 @@ fn melee_settle(ctx: &ReducerContext, table_id: u64, force_void: bool) {
 
     // ADR-014 Melee Round Winner ESMS Yield Distribution
     let mut winner_esms = 0u32;
+    let mut reward_allocation = None;
+    let mut reward_pool_before = Vec::new();
+    let mut reward_pool_after = Vec::new();
     if let (false, Some(winning_seat_idx)) = (is_void, winner_idx) {
         let winner = &seats[winning_seat_idx];
         if let Some(chart) = ctx.db.natal_chart().identity().find(&winner.occupant) {
@@ -3744,7 +3747,10 @@ fn melee_settle(ctx: &ReducerContext, table_id: u64, force_void: bool) {
             );
             let fp = round_yield.to_fixed_points();
             let mut jing = ensure_jing_pool(ctx, winner.occupant);
+            reward_pool_before = jing.esms.clone();
             credit_pool_fixed_points(&mut jing.esms, &fp);
+            reward_pool_after = jing.esms.clone();
+            reward_allocation = Some(fp);
             jing.updated_at = ctx.timestamp;
             ctx.db.jing_pool().identity().update(jing);
             winner_esms = (round_yield.total * 10_000.0).round() as u32;
@@ -3766,6 +3772,7 @@ fn melee_settle(ctx: &ReducerContext, table_id: u64, force_void: bool) {
     table.resolved_at = Some(ctx.timestamp);
     ctx.db.melee_table().table_id().update(table.clone());
 
+    crate::replay::record_reward(ctx, &table, is_void, reward_allocation, &reward_pool_before, &reward_pool_after);
     melee_record_result(ctx, &table, &seats, &deltas, zone_before, winner_esms, true, is_void);
     // A spent hand has no reader left (every trick is closed). The table is
     // private, so this broadcasts nothing.
@@ -3928,7 +3935,7 @@ fn melee_record_result(
         })
         .collect();
 
-    ctx.db.melee_result().insert(MeleeResult {
+    let result = ctx.db.melee_result().insert(MeleeResult {
         table_id: table.table_id,
         zone_id: table.zone_id,
         round_index: table.round_index,
@@ -3958,6 +3965,7 @@ fn melee_record_result(
         agent_turns,
         fallback_turns,
     });
+    crate::replay::record_settlement(ctx, &result, table, &tricks, micros_ago(ctx, MELEE_RESULT_TTL_SECS));
 
     if is_void {
         // Nobody played: there is a record of the table, but no one's career or
@@ -4095,6 +4103,11 @@ fn melee_advance(ctx: &ReducerContext, table_id: u64) -> usize {
                     let since = trick_plays
                         .last()
                         .map(|p| p.played_at)
+                        // The winner starts a NEW turn when the previous trick
+                        // closes. Using opened_at here auto-played every later
+                        // human lead once the table was 45 seconds old.
+                        .or_else(|| ctx.db.melee_trick().table_id().filter(&table_id)
+                            .map(|t| t.resolved_at).max())
                         .unwrap_or(table.opened_at);
                     let waited = ctx
                         .timestamp
@@ -4569,7 +4582,8 @@ pub fn play_melee_card(
     Ok(())
 }
 
-/// Record a card play at a War Table. Owner-gated (the feeder referee).
+/// RETIRED. Public plays are committed only by the module after dealt-hand,
+/// turn and legality checks. Retain the wire signature for old callers.
 #[reducer]
 pub fn record_melee_play(
     ctx: &ReducerContext,
@@ -4585,18 +4599,8 @@ pub fn record_melee_play(
     if ctx.sender() != cfg.owner {
         return Err("record_melee_play: admin only".into());
     }
-    ctx.db.melee_play().insert(MeleePlay {
-        play_id: 0,
-        table_id,
-        trick_number,
-        seat_id,
-        card_id,
-        is_major,
-        rank,
-        suit,
-        played_at: ctx.timestamp,
-    });
-    Ok(())
+    let _ = (table_id, trick_number, seat_id, card_id, is_major, rank, suit);
+    Err("record_melee_play: retired — play_melee_card and the module referee commit validated plays".into())
 }
 
 /// Queue for your faction's seat at a zone. Player-callable.
@@ -5090,7 +5094,9 @@ pub fn prune_war_history(ctx: &ReducerContext, _timer: WarPruneTimer) {
         }
     }
 
-    ctx.db.melee_result().resolved_at().delete(..micros_ago(ctx, MELEE_RESULT_TTL_SECS));
+    let result_cutoff = micros_ago(ctx, MELEE_RESULT_TTL_SECS);
+    crate::replay::prune(ctx, result_cutoff);
+    ctx.db.melee_result().resolved_at().delete(..result_cutoff);
     ctx.db.agent_melee_turn().requested_at().delete(..micros_ago(ctx, AGENT_MELEE_TURN_TTL_SECS));
 
     let week_ago = micros_ago(ctx, BATTLE_TTL_SECS);
@@ -9255,6 +9261,24 @@ mod tests {
             vec![u16::MAX, 61, 0, 480],
             "short pools are widened to four axes"
         );
+    }
+
+    #[test]
+    fn match_reward_reports_actual_four_axis_pool_delta_including_caps() {
+        let before = vec![u16::MAX - 5, 0, 30, u16::MAX];
+        let fp = [60_000, 61_234, 5_000, 480_000];
+        let mut after = before.clone();
+        credit_pool_fixed_points(&mut after, &fp);
+        let reward = crate::replay::reward_value(false, Some(fp), &before, &after);
+        assert_eq!(reward["status"], "credited");
+        assert_eq!(reward["allocated"], serde_json::json!({
+            "spirit": 6.0, "essence": 6.1234, "matter": 0.5, "substance": 48.0,
+        }));
+        assert_eq!(reward["credited"], serde_json::json!({
+            "spirit": 0.5, "essence": 6.1, "matter": 0.5, "substance": 0.0,
+        }));
+        assert_eq!(reward["total"], 60.6234);
+        assert_eq!(reward["creditedTotal"], 7.1);
     }
 
     /// The pot and the starter balance are set in pool units, not converted.

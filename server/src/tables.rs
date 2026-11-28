@@ -495,12 +495,48 @@ pub struct MeleeResult {
     /// (`melee_net_push`), so seat order cannot change who ends up holding it.
     pub captured: bool,
     pub flux_active: bool,
-    /// ESMS actually credited to the winner, 10^4 fixed point (0 when none).
+    /// Nominal ESMS allocated to the winner, 10^4 fixed point (0 when none).
+    /// `melee_reward` records exact pool credit after rounding and saturation.
     pub winner_esms: u32,
     /// External-agent (ASOL) card handoffs at this table, and how many of those
     /// timed out into the deterministic fallback.
     pub agent_turns: u16,
     pub fallback_turns: u16,
+}
+
+/// One immutable public recording per settled table, retained for seven days.
+/// Clients subscribe to the small index below and fetch this payload by table_id.
+#[spacetimedb::table(accessor = melee_replay, public)]
+#[derive(Clone)]
+pub struct MeleeReplay {
+    #[primary_key]
+    pub table_id: u64,
+    pub zone_id: u8,
+    #[index(btree)]
+    pub resolved_at: Timestamp,
+    pub replay_json: String,
+}
+
+/// The newest thirty result summaries at one zone. Older seven-day recordings
+/// remain addressable by table_id without streaming every retained card log.
+#[spacetimedb::table(accessor = melee_replay_index, public)]
+#[derive(Clone)]
+pub struct MeleeReplayIndex {
+    #[primary_key]
+    pub zone_id: u8,
+    pub matches_json: String,
+}
+
+/// Immutable four-axis allocation and actual game-pool credit for one match.
+/// The JSON uses named token axes in displayed ESMS units; retained seven days.
+#[spacetimedb::table(accessor = melee_reward, public)]
+#[derive(Clone)]
+pub struct MeleeReward {
+    #[primary_key]
+    pub table_id: u64,
+    #[index(btree)]
+    pub resolved_at: Timestamp,
+    pub reward_json: String,
 }
 
 /// Lifetime War Table record per occupant — humans and historical agents alike.

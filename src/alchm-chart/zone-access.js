@@ -1,3 +1,4 @@
+import { zoneName } from '../shared/zone-name.js';
 /* ============================================================
    Zone Access Rules & Refusal Reasons (DOM-free, pure module)
    ============================================================
@@ -63,7 +64,7 @@ export function accessRefusalReason(zoneId, faction, zoneOwners, names = PLANET_
     return "The Crown is sealed to your faction — hold two Spires first.";
   }
   if (zoneId >= 5 && zoneId <= 9) {
-    return `Spire ${zoneId - 5} is out of reach — ${factionName} must hold an adjacent House first.`;
+    return `${zoneName(zoneId)} is out of reach — ${factionName} must hold an adjacent House first.`;
   }
   return `Zone ${zoneId} is currently inaccessible.`;
 }

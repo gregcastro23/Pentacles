@@ -509,3 +509,15 @@ body.modal-open .pt-esms {
 .cp-star-mag { font-variant-numeric: tabular-nums; color: var(--dim, #a3a4ba); font-size: 12px; }
 .cp-star-vis { font-size: 10.5px; color: var(--dim, #a3a4ba); min-width: 34px; text-align: right; }
 .cp-risen { color: #7fc08a; } .cp-set { color: #9aa3b5; }
+
+/* Match notifications stay over the board, clear of the pinned card hand. */
+body:has(.aw-pop.is-melee:not([hidden])) .pt-toasts {
+  top:120px;
+  bottom:auto;
+  max-height:30dvh;
+  overflow-y:auto;
+  width:min(340px,calc(100vw - 36px));
+}
+@media(max-height:540px) and (orientation:landscape) {
+  body:has(.aw-pop.is-melee:not([hidden])) .pt-toasts { top:8px; }
+}

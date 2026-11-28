@@ -31,6 +31,9 @@ export function createVesselSilhouette(
   const radiumGlow = new THREE.MeshBasicMaterial({ color: '#4bf0a5', transparent: true, opacity: 0.9 });
   const gold = new THREE.MeshStandardMaterial({ color: '#f59e0b', roughness: 0.3, metalness: 0.85, emissive: '#d97706', emissiveIntensity: 0.25 });
   const steel = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.3, metalness: 0.9, emissive: '#334155', emissiveIntensity: 0.1 });
+  if (profile.headSilhouette.crownStyle.startsWith('seeker-')) {
+    steel.color.set(palette.primaryGarmentHex); gold.color.set(palette.secondaryTrimHex);
+  }
   const heartRed = new THREE.MeshStandardMaterial({ color: '#e11d48', roughness: 0.4, metalness: 0.4, emissive: '#9f1239', emissiveIntensity: 0.3 });
 
   const head = new THREE.Group();
@@ -57,7 +60,7 @@ export function createVesselSilhouette(
   }
 
   function band(parent: THREE.Group, name: string, radius: number, tube: number, y: number, material: THREE.Material): THREE.Mesh {
-    const result = mesh(parent, name, new THREE.TorusGeometry(radius, tube, 5, 20), material, 0, y);
+    const result = mesh(parent, name, new THREE.TorusGeometry(radius, tube, 10, 32), material, 0, y);
     result.rotation.x = Math.PI / 2;
     return result;
   }
@@ -82,41 +85,56 @@ export function createVesselSilhouette(
   }
 
   switch (profile.headSilhouette.crownStyle) {
+    case 'seeker-short':
+    case 'seeker-long':
+    case 'seeker-bun': {
+      const cap = mesh(head, 'SeekerHairCap', new THREE.SphereGeometry(.29, 24, 16, 0, Math.PI * 2, 0, Math.PI * .52), hair, 0, .045, -.025);
+      cap.scale.set(1.02,.95,1.02);
+      if (profile.headSilhouette.crownStyle === 'seeker-long') {
+        const back = mesh(head, 'SeekerLongHair', new THREE.SphereGeometry(.275, 20, 16), hair, 0, -.14, -.17);
+        back.scale.set(1.08,1.7,.55);
+        for (const side of [-1,1]) mesh(head, 'SeekerSideLock', new THREE.SphereGeometry(.09,16,12), hair,side * .255,-.14,-.03).scale.set(.75,2.6,.85);
+      } else if (profile.headSilhouette.crownStyle === 'seeker-bun') {
+        mesh(head,'SeekerBun',new THREE.SphereGeometry(.15,18,14),hair,0,.34,-.19);
+      }
+      break;
+    }
+    case 'seeker-shaved': break;
     case 'newton-curls': {
-      const back = mesh(head, 'WigBack', new THREE.SphereGeometry(0.29, 8, 6), hair, 0, -0.06, -0.12);
+      const back = mesh(head, 'WigBack', new THREE.SphereGeometry(0.29, 18, 14), hair, 0, -0.06, -0.12);
       back.scale.set(1.15, 1.4, 0.8);
       for (const side of [-1, 1]) {
         for (let curl = 0; curl < 5; curl++) {
-          const puff = mesh(head, 'BaroqueCurl', new THREE.SphereGeometry(0.105, 6, 5), hair, side * (0.27 + (curl % 2) * 0.02), 0.22 - curl * 0.135, 0.015);
+          const puff = mesh(head, 'BaroqueCurl', new THREE.SphereGeometry(0.105, 14, 12), hair, side * (0.27 + (curl % 2) * 0.02), 0.22 - curl * 0.135, 0.015);
           puff.scale.set(0.95, 1.14, 1);
         }
       }
       break;
     }
     case 'da-vinci-beret-beard': {
-      const cap = mesh(head, 'VelvetBeret', new THREE.SphereGeometry(0.41, 10, 5), cloth, 0.035, 0.24, -0.015);
+      const cap = mesh(head, 'VelvetBeret', new THREE.SphereGeometry(0.41, 20, 14), cloth, 0.035, 0.24, -0.015);
       cap.scale.set(1.08, 0.32, 0.95);
       cap.rotation.z = -0.12;
       band(head, 'BeretBand', 0.3, 0.035, 0.19, trim);
       beard('PolymathBeard', .255, .68, -.35, .105);
-      for (const side of [-1, 1]) mesh(head, 'LongSideHair', new THREE.SphereGeometry(0.14, 6, 5), hair, side * 0.245, -0.12, -0.03).scale.y = 1.8;
+      for (const side of [-1, 1]) mesh(head, 'LongSideHair', new THREE.SphereGeometry(0.14, 14, 12), hair, side * 0.245, -0.12, -0.03).scale.y = 1.8;
       break;
     }
     case 'dickinson-parted-bun': {
       for (const side of [-1, 1]) {
-        const part = mesh(head, 'CenterPartHair', new THREE.SphereGeometry(0.18, 8, 5), hair, side * 0.135, 0.15, -0.03);
+        const part = mesh(head, 'CenterPartHair', new THREE.SphereGeometry(0.18, 16, 12), hair, side * 0.135, 0.15, -0.03);
         part.scale.set(0.92, 0.7, 1.3);
         part.rotation.z = side * 0.32;
       }
-      mesh(head, 'ChignonBun', new THREE.SphereGeometry(0.19, 8, 6), hair, 0, -0.03, -0.3).scale.set(1.05, 0.9, 0.9);
-      const pin = mesh(head, 'BunPin', new THREE.CylinderGeometry(0.015, 0.015, 0.46, 5), trim, 0, -0.02, -0.31);
+      mesh(head, 'ChignonBun', new THREE.SphereGeometry(0.19, 16, 12), hair, 0, -0.03, -0.3).scale.set(1.05, 0.9, 0.9);
+      const pin = mesh(head, 'BunPin', new THREE.CylinderGeometry(0.015, 0.015, 0.46, 10), trim, 0, -0.02, -0.31);
       pin.rotation.z = Math.PI / 2;
       break;
     }
     case 'sovereign-crest': {
       band(head, 'CrestBand', 0.3, 0.05, 0.14, trim);
       for (const x of [-0.24, 0, 0.24]) {
-        const spike = mesh(head, 'SovereignRay', new THREE.ConeGeometry(0.09, x === 0 ? 0.5 : 0.32, 4), trim, x, x === 0 ? 0.39 : 0.3);
+        const spike = mesh(head, 'SovereignRay', new THREE.ConeGeometry(0.09, x === 0 ? 0.5 : 0.32, 8), trim, x, x === 0 ? 0.39 : 0.3);
         spike.rotation.z = -x * 1.4;
       }
       mesh(head, 'CrestJewel', new THREE.OctahedronGeometry(0.09), glow, 0, 0.19, 0.29);
@@ -126,28 +144,28 @@ export function createVesselSilhouette(
       band(head, 'LaurelVine', 0.3, 0.025, 0.11, hair);
       for (let i = 0; i < 10; i++) {
         const angle = 0.45 + (i * (Math.PI * 2 - 0.9)) / 9;
-        const leaf = mesh(head, 'LaurelLeaf', new THREE.SphereGeometry(0.075, 5, 4), trim, Math.sin(angle) * 0.3, 0.15, Math.cos(angle) * 0.3);
+        const leaf = mesh(head, 'LaurelLeaf', new THREE.SphereGeometry(0.075, 10, 8), trim, Math.sin(angle) * 0.3, 0.15, Math.cos(angle) * 0.3);
         leaf.scale.set(0.55, 0.4, 1.6);
         leaf.rotation.y = angle + 0.5;
       }
       break;
     }
     case 'scholar-hood': {
-      const hood = mesh(head, 'ScholarCowl', new THREE.SphereGeometry(0.35, 9, 6, 0.55, Math.PI * 2 - 1.1), cloth, 0, 0, -0.045);
+      const hood = mesh(head, 'ScholarCowl', new THREE.SphereGeometry(0.35, 20, 14, 0.55, Math.PI * 2 - 1.1), cloth, 0, 0, -0.045);
       hood.rotation.y = Math.PI / 2;
       hood.scale.set(1.1, 1.22, 1);
       band(head, 'HoodSeam', 0.31, 0.025, -0.23, trim);
       break;
     }
     case 'astral-helm': {
-      const helm = mesh(head, 'FacetedHelm', new THREE.SphereGeometry(0.32, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2), hair, 0, 0.1, -0.015);
+      const helm = mesh(head, 'FacetedHelm', new THREE.SphereGeometry(0.32, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), hair, 0, 0.1, -0.015);
       helm.scale.y = 0.85;
       for (const side of [-1, 1]) mesh(head, 'HelmCheek', new THREE.BoxGeometry(0.065, 0.26, 0.26), trim, side * 0.275, -0.03, -0.04);
       mesh(head, 'HelmStar', new THREE.OctahedronGeometry(0.08), glow, 0, 0.19, 0.27);
       break;
     }
     case 'tesla-parted-mustache': {
-      const cap = mesh(head, 'TeslaHair', new THREE.SphereGeometry(0.28, 8, 5), hair, 0, 0.08, -0.02);
+      const cap = mesh(head, 'TeslaHair', new THREE.SphereGeometry(0.28, 18, 14), hair, 0, 0.08, -0.02);
       cap.scale.set(0.96, 0.75, 1.15);
       const part = mesh(head, 'PartLine', new THREE.BoxGeometry(0.02, 0.24, 0.45), trim, -0.06, 0.16, -0.01);
       part.rotation.z = 0.18;
@@ -166,18 +184,18 @@ export function createVesselSilhouette(
         [0.3, -0.02, 0.02, 0.14],
         [0, 0.12, -0.2, 0.18],
       ]) {
-        mesh(head, 'EinsteinHairPuff', new THREE.SphereGeometry(r, 6, 5), hair, x, y, z);
+        mesh(head, 'EinsteinHairPuff', new THREE.SphereGeometry(r, 14, 12), hair, x, y, z);
       }
-      const mustache = mesh(head, 'EinsteinMustache', new THREE.SphereGeometry(1, 16, 10), hair, 0, -0.16, 0.28);
+      const mustache = mesh(head, 'EinsteinMustache', new THREE.SphereGeometry(1, 20, 14), hair, 0, -0.16, 0.28);
       mustache.scale.set(.14, .035, .04);
       break;
     }
     case 'curie-edwardian-updo': {
-      const updo = mesh(head, 'EdwardianUpdo', new THREE.SphereGeometry(0.23, 8, 6), hair, 0, 0.25, -0.08);
+      const updo = mesh(head, 'EdwardianUpdo', new THREE.SphereGeometry(0.23, 18, 14), hair, 0, 0.25, -0.08);
       updo.scale.set(1.15, 0.9, 1.05);
-      const sweep = mesh(head, 'FrontPompadour', new THREE.SphereGeometry(0.27, 8, 5), hair, 0, 0.14, 0.08);
+      const sweep = mesh(head, 'FrontPompadour', new THREE.SphereGeometry(0.27, 18, 12), hair, 0, 0.14, 0.08);
       sweep.scale.set(1.0, 0.65, 1.2);
-      const pin = mesh(head, 'HairPin', new THREE.CylinderGeometry(0.01, 0.01, 0.42, 5), trim, 0.05, 0.28, -0.06);
+      const pin = mesh(head, 'HairPin', new THREE.CylinderGeometry(0.01, 0.01, 0.42, 10), trim, 0.05, 0.28, -0.06);
       pin.rotation.z = Math.PI / 4;
       break;
     }
@@ -187,16 +205,16 @@ export function createVesselSilhouette(
       for (let i = 0; i < 5; i++) {
         const fx = -0.2 + i * 0.1;
         const flowerMat = new THREE.MeshStandardMaterial({ color: flowerColors[i], roughness: 0.5 });
-        mesh(head, 'FridaFlower', new THREE.SphereGeometry(0.065, 5, 4), flowerMat, fx, 0.24 - Math.abs(fx) * 0.08, 0.2);
+        mesh(head, 'FridaFlower', new THREE.SphereGeometry(0.065, 12, 10), flowerMat, fx, 0.24 - Math.abs(fx) * 0.08, 0.2);
       }
       mesh(head, 'FridaUnibrow', new THREE.BoxGeometry(0.3, 0.035, 0.05), hair, 0, -0.07, 0.3);
       break;
     }
     case 'shakespeare-ruff-ringlets': {
-      const pate = mesh(head, 'NobleForehead', new THREE.SphereGeometry(0.24, 8, 5), linen, 0, 0.12, 0.05);
+      const pate = mesh(head, 'NobleForehead', new THREE.SphereGeometry(0.24, 16, 12), linen, 0, 0.12, 0.05);
       pate.scale.set(1.0, 0.8, 1.1);
-      mesh(head, 'SideCurlL', new THREE.SphereGeometry(0.12, 6, 5), hair, -0.26, 0.02, -0.02).scale.y = 1.6;
-      mesh(head, 'SideCurlR', new THREE.SphereGeometry(0.12, 6, 5), hair, 0.26, 0.02, -0.02).scale.y = 1.6;
+      mesh(head, 'SideCurlL', new THREE.SphereGeometry(0.12, 14, 12), hair, -0.26, 0.02, -0.02).scale.y = 1.6;
+      mesh(head, 'SideCurlR', new THREE.SphereGeometry(0.12, 14, 12), hair, 0.26, 0.02, -0.02).scale.y = 1.6;
       beard('VanDykeGoatee', .08, .24, -.34, .22);
       break;
     }
@@ -207,31 +225,31 @@ export function createVesselSilhouette(
       break;
     }
     case 'cleopatra-nemes-uraeus': {
-      const nemesTop = mesh(head, 'NemesCap', new THREE.SphereGeometry(0.35, 8, 6), cloth, 0, 0.12, -0.04);
+      const nemesTop = mesh(head, 'NemesCap', new THREE.SphereGeometry(0.35, 18, 14), cloth, 0, 0.12, -0.04);
       nemesTop.scale.set(1.1, 0.8, 1.15);
       for (const side of [-1, 1]) {
         const flap = mesh(head, 'NemesFlap', new THREE.BoxGeometry(0.11, 0.72, 0.14), cloth, side * 0.31, -0.24, 0.04);
         flap.rotation.z = side * 0.08;
         mesh(flap, 'FlapBand', new THREE.BoxGeometry(0.12, 0.09, 0.15), trim, 0, -0.24, 0);
       }
-      const uraeus = mesh(head, 'GoldenUraeus', new THREE.CylinderGeometry(0.02, 0.03, 0.2, 5), gold, 0, 0.24, 0.31);
+      const uraeus = mesh(head, 'GoldenUraeus', new THREE.CylinderGeometry(0.02, 0.03, 0.2, 10), gold, 0, 0.24, 0.31);
       uraeus.rotation.x = -0.35;
       break;
     }
     case 'joan-battle-bob': {
-      const crown = mesh(head, 'BobCrown', new THREE.SphereGeometry(.32, 20, 14), hair, 0, .06, -.02);
+      const crown = mesh(head, 'BobCrown', new THREE.SphereGeometry(.32, 24, 18), hair, 0, .06, -.02);
       crown.scale.set(1.05, 1.1, 1.05);
       for (const side of [-1, 1]) for (let strand = 0; strand < 4; strand++) {
-        const lock = mesh(head, 'BobHair', new THREE.SphereGeometry(.11, 12, 10), hair,
+        const lock = mesh(head, 'BobHair', new THREE.SphereGeometry(.11, 16, 12), hair,
           side * (.26 + Math.sin(strand * 1.4) * .025), .04 - strand * .085, -.025 + (strand % 2) * .035);
         lock.scale.set(.8, 1.25, .9); lock.rotation.z = side * (.2 + strand * .08);
       }
       break;
     }
     case 'buddha-ushnisha-topknot': {
-      mesh(head, 'Ushnisha', new THREE.SphereGeometry(0.15, 8, 6), hair, 0, 0.33, 0);
+      mesh(head, 'Ushnisha', new THREE.SphereGeometry(0.15, 16, 12), hair, 0, 0.33, 0);
       mesh(head, 'UrnaJewel', new THREE.OctahedronGeometry(0.04), gold, 0, 0.02, 0.3);
-      mesh(head, 'HairCap', new THREE.SphereGeometry(0.3, 10, 6), hair, 0, 0.08, 0).scale.set(1.02, 0.88, 1.04);
+      mesh(head, 'HairCap', new THREE.SphereGeometry(0.3, 20, 14), hair, 0, 0.08, 0).scale.set(1.02, 0.88, 1.04);
       break;
     }
   }

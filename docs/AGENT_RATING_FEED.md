@@ -46,6 +46,36 @@ ambiguous agents are skipped and counted in logs. The service reports published,
 partial, unmatched and failed counts; `--once` exits unsuccessfully on failures
 or unmatched seeded agents.
 
+### Inspector catalog baseline
+
+The board inspector can display static ASOL catalog attributes while a canonical
+historical NPC awaits live data. `vessel-inspector-presentation.ts` overlays the
+missing rating or elemental section for display only, with **Catalog** labels and
+a baseline explanation. It never modifies the live payload, holdings, earned
+seals, combat or avatar effects. Available live sections take precedence,
+including measured zeros, empty seal lists and stale readings. The catalog has
+no sky reading, so it cannot supply Surge. Humans, unknown identities and example
+mode remain isolated.
+
+`historical-vessel-catalog.json` contains 71 public roster projections, generated
+with the producer's own natal-stat, OVR/archetype and baseline seal functions.
+It records a SHA-256 digest of the source roster and calculation files; regeneration
+fails if the local OVR/archetype contract differs from the producer. No wallet,
+ledger, secret or server resolver is imported. To refresh from a trusted local
+ASOL checkout, run from the Pentacles repository root:
+
+```sh
+asol_catalog_source=/absolute/path/to/AlchmAgentsSolana
+bun --tsconfig-override "$asol_catalog_source/tsconfig.json" \
+  scripts/sync-vessel-catalog.ts "$asol_catalog_source"
+bun test tests/vessel-catalog.test.ts
+```
+
+Review the generated catalog diff before releasing the frontend. This refresh is
+an offline authoring step, adds no runtime API calls, and does not activate or
+change the rating feeder. The board fixture's **Synthetic rating scenario**
+selector exercises pending, complete and partial readings without database writes.
+
 ## Production deployment
 
 A dedicated Railway service, [pentacles-agent-ratings](https://railway.com/project/79c2e926-15f1-49a1-88ee-8c3870adcc8f/service/18b9b0b7-2134-4bce-9414-d043f11d2a77),

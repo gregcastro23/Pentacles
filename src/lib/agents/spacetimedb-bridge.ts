@@ -439,8 +439,10 @@ export class SpacetimeDBBridge {
     for (const play of plays) {
       const key = String(play.playId);
       if (this.seenPlays.has(key)) continue;
-      if (!activeTables.has(String(play.tableId))) { this.seenPlays.add(key); continue; }
       const table = this.tableRows('melee_table').get(String(play.tableId));
+      // Table snapshots can lag their plays. Keep these beats pending until the join exists.
+      if (!table) continue;
+      if (!activeTables.has(String(play.tableId))) { this.seenPlays.add(key); continue; }
       const attacker = seatAgents.get(String(play.seatId));
       const rival = [...seatAgents.entries()].find(([seatId, agent]) => agent !== attacker &&
         String(this.tableRows('melee_seat').get(seatId)?.tableId) === String(play.tableId));
@@ -476,8 +478,9 @@ export class SpacetimeDBBridge {
     for (const trick of tricks) {
       const key = String(trick.trickId);
       if (this.seenTricks.has(key)) continue;
-      if (!activeTables.has(String(trick.tableId))) { this.seenTricks.add(key); continue; }
       const table = this.tableRows('melee_table').get(String(trick.tableId));
+      if (!table) continue;
+      if (!activeTables.has(String(trick.tableId))) { this.seenTricks.add(key); continue; }
       const winner = seatAgents.get(String(trick.winnerSeat));
       const lastRival = [...plays].reverse().find((play) => String(play.tableId) === String(trick.tableId) &&
         String(play.trickNumber) === String(trick.trickNumber) && String(play.seatId) !== String(trick.winnerSeat));
@@ -948,6 +951,84 @@ export class SpacetimeDBBridge {
       }
     }
     return fullEvent;
+  }
+
+  public getZoneRoundSummary(zoneId: number): {
+    zoneId: number;
+    tableId: string;
+    roundIndex: number;
+    state: string;
+    isLive: boolean;
+    trumpSuit: string;
+    seatCount: number;
+    trickNumber: number;
+    seats: Array<{ seatId: string; handle: string; faction: number; score: number; isHuman: boolean }>;
+  } | null {
+    const tables = [...this.tableRows('melee_table').values()].filter((t) => Number(t.zoneId) === Number(zoneId));
+    if (!tables.length) return null;
+
+    tables.sort((a, b) => {
+      const aState = typeof a.state === 'string' ? a.state : (a.state?.tag ?? Object.keys(a.state ?? {})[0] ?? 'Mustering');
+      const bState = typeof b.state === 'string' ? b.state : (b.state?.tag ?? Object.keys(b.state ?? {})[0] ?? 'Mustering');
+      const aLive = aState !== 'Resolved' ? 1 : 0;
+      const bLive = bState !== 'Resolved' ? 1 : 0;
+      if (aLive !== bLive) return bLive - aLive;
+      return compareIds(b.tableId, a.tableId);
+    });
+
+    const chosen = tables[0];
+    const tableIdStr = String(chosen.tableId);
+    const stateStr = typeof chosen.state === 'string'
+      ? chosen.state
+      : (chosen.state?.tag ?? Object.keys(chosen.state ?? {})[0] ?? 'Mustering');
+    const isLive = stateStr !== 'Resolved';
+
+    const resolvedTricks = [...this.tableRows('melee_trick').values()].filter((tr) => String(tr.tableId) === tableIdStr).length;
+    const trickNumber = Math.min(12, resolvedTricks + 1);
+
+    const rawSeats = [...this.tableRows('melee_seat').values()]
+      .filter((s) => String(s.tableId) === tableIdStr)
+      .sort((a, b) => compareIds(a.seatId, b.seatId));
+
+    const seats = rawSeats.map((s) => {
+      const identity = identityKey(s.occupant);
+      const chart = this.tableRows('agent_chart').get(identity) ?? this.tableRows('player').get(identity);
+      const handle = chart?.handle ?? (s.isHuman ? `Seeker ${identity.slice(-6)}` : `Agent ${identity.slice(-6)}`);
+      const faction = normalizeOwnerFaction(s.faction) ?? 0;
+      return {
+        seatId: String(s.seatId),
+        handle,
+        faction,
+        score: Number(s.score ?? 0),
+        isHuman: Boolean(s.isHuman),
+      };
+    });
+
+    const rawTrump = chosen.trumpSuit;
+    const trumpSuit = typeof rawTrump === 'string'
+      ? rawTrump.toLowerCase()
+      : (rawTrump?.tag ?? Object.keys(rawTrump ?? {})[0] ?? 'wands').toLowerCase();
+
+    return {
+      zoneId: Number(zoneId),
+      tableId: tableIdStr,
+      roundIndex: Number(chosen.roundIndex ?? 1),
+      state: stateStr,
+      isLive,
+      trumpSuit,
+      seatCount: Number(chosen.seatCount ?? seats.length),
+      trickNumber,
+      seats,
+    };
+  }
+
+  public getActiveRounds(): Array<NonNullable<ReturnType<SpacetimeDBBridge['getZoneRoundSummary']>>> {
+    const out: Array<NonNullable<ReturnType<SpacetimeDBBridge['getZoneRoundSummary']>>> = [];
+    for (let zid = 0; zid < 11; zid++) {
+      const summary = this.getZoneRoundSummary(zid);
+      if (summary && summary.isLive) out.push(summary);
+    }
+    return out;
   }
 }
 

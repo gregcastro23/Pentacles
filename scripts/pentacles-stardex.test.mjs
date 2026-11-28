@@ -129,32 +129,38 @@ const rejectedSlot = fakeState.deck.find(d => d.card_id === 999);
 assert.strictEqual(rejectedSlot.loadout, "bench", "Slot 999 should remain bench due to 8 card active cap");
 console.log("  ✓ Max 8 active card limit guard verified");
 
-console.log("▶ Testing Section 4: 3D Flippable Card Inspector (Front Art / Back Stats)");
-assert.strictEqual(inst.inspectorFlipped, false, "inspectorFlipped should default to false (front art side)");
-
-const modalEl = inst._cardInspectorModal(fakeState.collection[0], fakeState.deck, fakeState.collection);
-assert.strictEqual(modalEl.className, "mc-inspector-overlay", "Should return inspector overlay");
-assert.strictEqual(modalEl.children.length, 1, "Overlay should contain flipper container");
-
-const flipperContainer = modalEl.children[0];
-assert.strictEqual(flipperContainer.className, "mc-inspector-flipper-container", "Should contain flipper container");
-
-const flipper = flipperContainer.children[0];
-assert.ok(flipper.className.includes("mc-inspector-flipper"), "Should contain mc-inspector-flipper element");
-assert.ok(!flipper.className.includes("is-flipped"), "Default state should not have is-flipped class");
-
-// Test front and back sides
-assert.strictEqual(flipper.children.length, 2, "Flipper should contain exactly 2 sides (front and back)");
-const frontSide = flipper.children[0];
-const backSide = flipper.children[1];
-assert.ok(frontSide.className.includes("mc-inspector-side--front"), "First child must be front side");
-assert.ok(backSide.className.includes("mc-inspector-side--back"), "Second child must be back side");
-
-// Flip state
-inst.inspectorFlipped = true;
-const flippedModalEl = inst._cardInspectorModal(fakeState.collection[0], fakeState.deck, fakeState.collection);
-const flippedFlipper = flippedModalEl.children[0].children[0];
-assert.ok(flippedFlipper.className.includes("is-flipped"), "Flipped flipper must have is-flipped class");
-console.log("  ✓ 3D Card flipper front art and back stats verified");
+console.log("▶ Testing Section 4: Shared Multipage Card Inspector & Explicit Actions");
+const inspected = [];
+let closed = 0;
+const trigger = { isConnected: true };
+inst.opts.openCardInspector = (card, options) => {
+  inspected.push({ card, options });
+  return { destroy() { closed++; }, close() { options.onClose(); } };
+};
+fakeState.selectedCards = new Set([2]);
+const deckBeforeInspection = JSON.stringify(fakeState.deck);
+inst._openCardInspector(fakeState.collection[0], trigger);
+assert.strictEqual(inspected.length, 1, "Inspection should route to the shared inspector once");
+assert.strictEqual(inspected[0].card, fakeState.collection[0], "Inspector should receive the actual collection card");
+assert.strictEqual(inspected[0].options.trigger, trigger, "Inspector should retain the initiating card for focus return");
+assert.strictEqual(JSON.stringify(fakeState.deck), deckBeforeInspection, "Opening inspection must not change loadouts");
+assert.deepStrictEqual([...fakeState.selectedCards], [2], "Opening inspection must not equip a siege card");
+const actions = inspected[0].options.actions;
+assert.ok(actions.some(action => action.label === "Equip in siege triad"), "Siege assignment should be an explicit action");
+assert.strictEqual(actions.find(action => action.label === "Bench reserve · current").disabled, true,
+  "Current loadout should be identified without mutating it");
+const moveToDefense = actions.find(action => action.label === "Move to defense garrison");
+assert.strictEqual(typeof moveToDefense.run, "function", "Inspector should expose the explicit loadout destination");
+fakeState.saved = false;
+moveToDefense.run();
+assert.strictEqual(closed, 1, "Explicit assignment should close the inspector");
+assert.strictEqual(fakeState.deck.find(entry => entry.card_id === 1).loadout, "defense",
+  "Only the explicit loadout action should move the selected card");
+assert.strictEqual(fakeState.saved, true, "Explicit assignment should persist through the existing loadout controller");
+assert.deepStrictEqual([...fakeState.selectedCards], [2], "Loadout action must preserve the siege selection");
+inst._openCardInspector(fakeState.collection[0], trigger);
+inst.destroy();
+assert.strictEqual(closed, 2, "Closing My Pentacles should dispose its shared inspector");
+console.log("  ✓ Shared card inspection preserves read-only browsing and explicit loadout actions");
 
 console.log("ALL My Pentacles tests passed with 100% success!");

@@ -1,3 +1,8 @@
+// The ESM entry installs the shared names before DOMContentLoaded renders.
+function zoneDisplayName(id) {
+  return globalThis.Pentacles?.zoneName?.(id) || `Zone ${id}`;
+}
+
 /* ============================================================
    PENTACLES — Web Client Game Logic
    ============================================================ */
@@ -696,10 +701,14 @@ class GameState {
         try {
           const data = JSON.parse(raw);
           this.player = data.player;
-          this.collection = data.collection;
-          this.deck = data.deck;
-          this.map = data.map;
-          this.leaderboard = data.leaderboard;
+          this.collection = Array.isArray(data.collection) ? data.collection : [];
+          this.deck = Array.isArray(data.deck) ? data.deck : [];
+          if (!Array.isArray(data.map) || data.map.length < 11 || !Array.isArray(data.leaderboard) || data.leaderboard.length < 10) {
+            this.initDefaultMap();
+          } else {
+            this.map = data.map;
+            this.leaderboard = data.leaderboard;
+          }
           this.seasonDegree = data.seasonDegree || 0;
           this.wordDuels = data.wordDuels || [];
           this.agentChats = data.agentChats || {};
@@ -1253,7 +1262,7 @@ class GameState {
     const record = {
       roundId: roundData.roundId || this.roundIndex++,
       zoneId: roundData.zoneId,
-      zoneName: roundData.zoneName || (roundData.zoneId === 10 ? "Crown Zenith" : `${roundData.zoneId < 5 ? "House" : "Spire"} ${roundData.zoneId}`),
+      zoneName: roundData.zoneName || zoneDisplayName(roundData.zoneId),
       timestamp: roundData.timestamp || Date.now(),
       winnerFaction: roundData.winnerFaction,
       winnerName: roundData.winnerName,
@@ -1477,7 +1486,7 @@ class GameState {
     }
 
     // 6. Record round result & credit faction score points
-    const zoneName = zone.kind === "crown" ? "Crown Zenith" : `${zone.kind === "house" ? "House" : "Spire"} ${zone.zone_id}`;
+    const zoneName = zoneDisplayName(zone.zone_id);
     return this.recordRoundResult({
       roundId: this.roundIndex++,
       zoneId,
@@ -2306,7 +2315,7 @@ class GameState {
       this.recordRoundResult({
         roundId: this.roundIndex++,
         zoneId: targetZoneId,
-        zoneName: zone ? (zone.kind === "crown" ? "Crown Zenith" : `${zone.kind === "house" ? "House" : "Spire"} ${zone.zone_id}`) : `Zone ${targetZoneId}`,
+        zoneName: zone ? (zoneDisplayName(zone.zone_id)) : `Zone ${targetZoneId}`,
         winnerFaction: winnerSeat.faction,
         winnerName: winnerSeat.name,
         winningScore: winnerSeat.score,
@@ -2348,7 +2357,7 @@ class GameState {
           guardianScore: melee.guardianScore,
           winnerName: winnerSeat.name,
           winnerFaction: winnerSeat.faction,
-          zoneName: zone ? (zone.kind === "crown" ? "Crown Zenith" : `${zone.kind === "house" ? "House" : "Spire"} ${zone.zone_id}`) : "Unknown"
+          zoneName: zone ? (zoneDisplayName(zone.zone_id)) : "Unknown"
         };
       } else {
         completionReward = {
@@ -2360,7 +2369,7 @@ class GameState {
           guardianScore: melee.guardianScore,
           winnerName: winnerSeat.name,
           winnerFaction: winnerSeat.faction,
-          zoneName: zone ? (zone.kind === "crown" ? "Crown Zenith" : `${zone.kind === "house" ? "House" : "Spire"} ${zone.zone_id}`) : "Unknown"
+          zoneName: zone ? (zoneDisplayName(zone.zone_id)) : "Unknown"
         };
       }
       this.recalculateLeaderboard();

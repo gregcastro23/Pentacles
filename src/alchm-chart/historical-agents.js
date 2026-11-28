@@ -1238,12 +1238,15 @@ export function getAgentByIdentity(identity) {
  * @param {number} count - Desired number of opponents (default 3)
  */
 export function pickContenders(targetZoneId, excludeFaction, count = 3) {
+  // Legacy planetary practice can pass -1 below the horizon. This is a catalog
+  // selection seed, never a claim that an agent participates in a live zone.
+  const seed = Number.isFinite(targetZoneId) ? Math.max(0, Math.trunc(targetZoneId)) : 0;
   const availableFactions = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter((f) => f !== excludeFaction);
   
   // Rotate selection based on zoneId to vary opponents deterministically across zones
   const rotated = [];
   for (let i = 0; i < availableFactions.length; i++) {
-    const idx = (targetZoneId * 3 + i) % availableFactions.length;
+    const idx = (seed * 3 + i) % availableFactions.length;
     rotated.push(availableFactions[idx]);
   }
   
@@ -1251,7 +1254,7 @@ export function pickContenders(targetZoneId, excludeFaction, count = 3) {
   return chosenFactions.map((f, i) => {
     const roster = AGENTS_BY_FACTION[f];
     // Rotate through faction roster by zoneId
-    const agent = roster[(targetZoneId + i) % roster.length] || getFactionChampion(f);
+    const agent = roster[(seed + i) % roster.length] || getFactionChampion(f);
     return agent;
   });
 }

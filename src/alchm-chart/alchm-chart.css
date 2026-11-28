@@ -1718,7 +1718,7 @@ body.alchm-open #pentacles-net { display: none; }
 #aw-overlay.is-open { display: flex; }
 #aw-overlay .aw-window { position: relative; width: min(1400px, 96vw); height: min(900px, 94vh); overflow: hidden auto;
   background: rgba(13,16,28,0.92); border: 1px solid rgba(216,180,106,0.18); border-radius: 16px;
-  backdrop-filter: blur(16px); box-shadow: 0 24px 80px rgba(0,0,0,0.6); }
+  box-shadow: 0 24px 80px rgba(0,0,0,0.6); }
 #aw-overlay .aw-window-close { position: absolute; top: 12px; right: 14px; width: 30px; height: 30px; border-radius: 50%;
   border: 1px solid rgba(216,180,106,0.18); background: rgba(0,0,0,0.3); color: #f1dba1; font-size: 14px; cursor: pointer; z-index: 5; }
 #aw-overlay .aw-window-close:hover { border-color: #f1dba1; }
@@ -3926,11 +3926,16 @@ body.alchm-open #pentacles-net { display: none; }
   gap: 12px;
   width: 100%;
   height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
   color: var(--on-surface);
   font-family: "Space Grotesk", system-ui, sans-serif;
   position: relative;
   overflow: hidden;
 }
+
+.alchm-melee-table > .mt-header,
+.alchm-melee-table > .mt-player-area { flex-shrink:0; }
 
 /* ── Top Celestial HUD Bar ─────────────────────────────────────────────── */
 .alchm-melee-table .mt-header {
@@ -4193,7 +4198,7 @@ body.alchm-open #pentacles-net { display: none; }
 .alchm-melee-table .mt-arena {
   position: relative;
   flex: 1;
-  min-height: 380px;
+  min-height: 480px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4233,8 +4238,9 @@ body.alchm-open #pentacles-net { display: none; }
 
 .alchm-melee-table .mt-ring {
   position: relative;
-  width: min(480px, 86vw);
-  height: min(480px, 86vw);
+  width: min(480px, 100%);
+  height: 440px;
+  flex-shrink: 0;
   z-index: 10;
 }
 
@@ -4382,6 +4388,9 @@ body.alchm-open #pentacles-net { display: none; }
   background: radial-gradient(circle, rgba(0, 0, 0, 0.6) 0%, rgba(10, 14, 27, 0.9) 100%);
   box-shadow: 0 0 10px var(--seat-color, rgba(246, 207, 131, 0.4));
 }
+
+.alchm-melee-table .mt-seat-portrait { width:36px; height:36px; flex:none; object-fit:cover; border:2px solid var(--seat-color); border-radius:50%; background:#111a2b; }
+.alchm-melee-table .mt-seat-faction { color:var(--seat-color); font-size:9px; line-height:1.4; }
 
 .alchm-melee-table .mt-seat-meta {
   min-width: 0;
@@ -4755,11 +4764,15 @@ body.alchm-open #pentacles-net { display: none; }
   overflow-x: auto;
   padding: 18px 12px 10px;
   align-items: flex-end;
-  justify-content: center;
+  justify-content: flex-start;
   width: 100%;
   scrollbar-width: thin;
   scrollbar-color: rgba(216, 180, 106, 0.3) transparent;
 }
+
+/* Auto margins center short hands without putting long hands before scrollLeft=0. */
+.alchm-melee-table .mt-hand-card:first-child { margin-left:auto; }
+.alchm-melee-table .mt-hand-card:last-child { margin-right:auto; }
 
 .alchm-melee-table .mt-hand-card {
   flex: 0 0 auto;
@@ -4984,12 +4997,13 @@ body.alchm-open #pentacles-net { display: none; }
 
 .alchm-melee-table .mt-settlement-grid {
   display: grid;
-  grid-template-columns: 2fr 1fr;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: 20px;
   flex: 1;
 }
 
 .alchm-melee-table .mt-settlement-panel {
+  min-width: 0;
   background: rgba(15, 19, 33, 0.75);
   backdrop-filter: blur(16px);
   border: 1px solid rgba(246, 207, 131, 0.3);
@@ -5010,6 +5024,16 @@ body.alchm-open #pentacles-net { display: none; }
 }
 
 /* Match Settlement Table */
+.alchm-melee-table .mt-score-scroll {
+  overflow-x: auto;
+  border-radius: 4px;
+}
+
+.alchm-melee-table .mt-score-scroll:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 .alchm-melee-table .mt-score-table {
   width: 100%;
   border-collapse: collapse;
@@ -5124,6 +5148,8 @@ body.alchm-open #pentacles-net { display: none; }
 
 .alchm-melee-table .mt-settlement-actions {
   display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
   gap: 12px;
   margin-top: 20px;
   justify-content: center;
@@ -5173,7 +5199,7 @@ body.alchm-open #pentacles-net { display: none; }
 /* ── Container Wrap Enhancements ────────────────────────────────────────── */
 .alchm-war .aw-pop-table-wrap {
   width: min(1040px, 98vw);
-  height: min(840px, 95vh);
+  height: min(840px, calc(100dvh - 80px));
   background: radial-gradient(circle at 50% 0%, rgba(246, 207, 131, 0.08) 0%, transparent 60%),
               radial-gradient(circle at 100% 100%, rgba(48, 79, 254, 0.05) 0%, transparent 60%),
               rgba(10, 14, 27, 0.95);
@@ -5185,30 +5211,32 @@ body.alchm-open #pentacles-net { display: none; }
   box-shadow: 0 0 35px rgba(216, 180, 106, 0.15), 0 30px 90px rgba(0,0,0,0.85);
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
+  min-height: 0;
   overflow: hidden;
   position: relative;
 }
 
 @media (max-width: 768px) {
   .alchm-melee-table .mt-settlement-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .alchm-melee-table .mt-ring {
-    width: min(340px, 92vw);
-    height: min(340px, 92vw);
+    width: min(340px, 100%);
+    height: 420px;
   }
   .alchm-melee-table .mt-seat-station {
     min-width: 95px;
     max-width: 115px;
     padding: 6px;
   }
-  .alchm-melee-table .mt-hand-card {
-    width: 82px;
-    height: 120px;
-  }
+  .alchm-melee-table .mt-seat-name { white-space:normal; overflow-wrap:anywhere; }
 }
 
 @media (max-width: 640px) {
+  .alchm-melee-table .mt-settlement-view { padding: 16px; }
+  .alchm-melee-table .mt-settlement-panel { padding: 12px; }
+  .alchm-melee-table .mt-settlement-actions > button { width: 100%; justify-content: center; }
   .alchm-war .aw-pop-table-wrap {
     width: 100vw;
     height: 100dvh;
@@ -5216,6 +5244,32 @@ body.alchm-open #pentacles-net { display: none; }
     border: 0;
     padding: 10px 8px;
   }
+}
+
+/* On phones the same seats become readable cards; six orbital stations overlap. */
+.mt-round-guidance { color:#cbd5e1; font-size:12px; line-height:1.5; margin:8px 0; }
+/* Keep the hand in view on laptop-height screens; the court owns the large 3D stage. */
+@media (min-width:769px) and (max-height:800px) {
+  .alchm-melee-table .mt-arena { min-height:0; flex:none; }
+  .alchm-melee-table .mt-ring { width:100%; height:auto; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; padding:12px; box-sizing:border-box; }
+  .alchm-melee-table .mt-core, .alchm-melee-table .mt-radial-lines { display:none; }
+  .alchm-melee-table .mt-seat-station { position:relative; left:auto !important; top:auto !important; transform:none; min-width:0; max-width:none; }
+  .alchm-melee-table .mt-seat-station:hover { transform:none; }
+  .alchm-melee-table .mt-seat-name { white-space:normal; }
+  .alchm-melee-table .mt-pot { position:relative; inset:auto; grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
+  .alchm-melee-table .mt-pot:empty { display:none; }
+  .alchm-melee-table .mt-pot-card, .alchm-melee-table .mt-sweep-tally { position:relative; left:auto !important; top:auto !important; transform:none; animation:none; }
+}
+@media (max-width: 480px) {
+  .alchm-melee-table .mt-arena { min-height:0; flex:none; }
+  .alchm-melee-table .mt-ring { width:100%; height:auto; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:16px 12px; box-sizing:border-box; }
+  .alchm-melee-table .mt-core { position:relative; inset:auto; transform:none; grid-column:1 / -1; justify-self:center; margin:16px 0; }
+  .alchm-melee-table .mt-radial-lines { display:none; }
+  .alchm-melee-table .mt-seat-station { position:relative; left:auto !important; top:auto !important; transform:none; min-width:0; max-width:none; order:2; }
+  .alchm-melee-table .mt-seat-station:hover { transform:none; }
+  .alchm-melee-table .mt-pot { position:relative; inset:auto; grid-column:1 / -1; order:1; display:flex; flex-wrap:wrap; gap:10px; justify-content:center; }
+  .alchm-melee-table .mt-pot:empty { display:none; }
+  .alchm-melee-table .mt-pot-card, .alchm-melee-table .mt-sweep-tally { position:relative; left:auto !important; top:auto !important; transform:none; animation:none; }
 }
 
 /* Bespoke Stitch Suit Imagery */
@@ -5436,4 +5490,457 @@ body.alchm-open #pentacles-net { display: none; }
   z-index: 2;
 }
 
+/* ── Live Round & Spectator Join Actions ── */
+.alchm-war .aw-live-rounds-pill {
+  color: #86efac;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.alchm-war .aw-zone.has-live-round {
+  border-color: rgba(134, 239, 172, 0.45);
+  box-shadow: 0 0 14px rgba(134, 239, 172, 0.14);
+}
+.alchm-war .aw-zone-table-badge.is-live {
+  border-color: rgba(134, 239, 172, 0.45);
+  background: rgba(20, 62, 42, 0.42);
+  color: #bbf7d0;
+}
+.alchm-war .aw-zone-table-badge.is-settled {
+  opacity: 0.78;
+}
+.alchm-war .aw-zone-table-badge.is-queued {
+  border-color: rgba(241, 219, 161, 0.55);
+  background: rgba(216, 180, 106, 0.18);
+  color: #f1dba1;
+}
+.alchm-war .aw-zone-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.alchm-war .aw-zone-action-btn {
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(216, 180, 106, 0.35);
+  background: rgba(216, 180, 106, 0.12);
+  color: var(--ac-gold-bright, #f1dba1);
+  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.alchm-war .aw-zone-action-btn:hover {
+  background: rgba(216, 180, 106, 0.24);
+  border-color: rgba(241, 219, 161, 0.7);
+}
+.alchm-war .aw-zone-action-btn.is-live {
+  border-color: rgba(134, 239, 172, 0.5);
+  background: rgba(34, 197, 94, 0.16);
+  color: #bbf7d0;
+}
+.alchm-war .aw-zone-action-btn.is-live:hover {
+  background: rgba(34, 197, 94, 0.28);
+  border-color: #86efac;
+}
+.alchm-war .aw-court-btn {
+  margin-top: 6px;
+  border-color: rgba(95, 182, 196, 0.45);
+  color: #9de8f4;
+}
+.alchm-melee-table .mt-spectator-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.alchm-melee-table .mt-spectator-copy {
+  flex: 1 1 260px;
+}
+.alchm-melee-table .mt-spectator-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.alchm-melee-table .mt-btn-play-now {
+  background: linear-gradient(135deg, rgba(246, 207, 131, 0.28), rgba(216, 154, 62, 0.36));
+  border: 1px solid rgba(246, 207, 131, 0.75);
+  color: #fff6dc;
+  font-weight: 700;
+  padding: 7px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  box-shadow: 0 0 14px rgba(246, 207, 131, 0.2);
+}
+.alchm-melee-table .mt-btn-play-now:hover {
+  background: linear-gradient(135deg, rgba(246, 207, 131, 0.4), rgba(216, 154, 62, 0.5));
+  border-color: #ffe7a3;
+}
+.alchm-melee-table .mt-btn-queue-deal {
+  background: rgba(18, 26, 44, 0.85);
+  border: 1px solid rgba(134, 239, 172, 0.45);
+  color: #bbf7d0;
+  font-weight: 600;
+  padding: 7px 13px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.alchm-melee-table .mt-btn-queue-deal.is-queued {
+  background: rgba(34, 197, 94, 0.22);
+  border-color: #86efac;
+  color: #dcfce7;
+}
+.alchm-melee-table .mt-btn-queue-deal.is-locked {
+  opacity: 0.55;
+  border-color: rgba(255, 255, 255, 0.15);
+  color: var(--ac-dim);
+  cursor: not-allowed;
+}
+.alchm-melee-table .mt-btn-court {
+  border-color: rgba(95, 182, 196, 0.45);
+  color: #a5f3fc;
+}
 
+/* Demo practice: inspect each trick and keep its four resources visible. */
+.alchm-melee-table .mt-practice-tools { flex-shrink:0; min-width:0; padding:14px; border:1px solid #647f9b66; border-radius:12px; background:#101b2c; }
+.alchm-melee-table .mt-practice-tools[hidden] { display:none; }
+.alchm-melee-table .mt-practice-overview { display:grid; grid-template-columns:100px minmax(0,1fr); gap:14px; align-items:center; }
+.alchm-melee-table .mt-player-vessel { min-width:0; text-align:center; }
+.alchm-melee-table .mt-player-vessel-canvas { position:relative; height:142px; border:1px solid #f6cf8326; border-radius:12px; overflow:hidden; background:radial-gradient(ellipse at 50% 65%,#294056,#0a1120 80%); font-size:11px; }
+.alchm-melee-table .mt-player-vessel-canvas canvas { width:100%; height:100%; display:block; cursor:grab; }
+.alchm-melee-table .mt-player-vessel-name { display:block; font-size:11px; line-height:1.4; margin-top:6px; color:#ead8ad; overflow-wrap:anywhere; }
+.alchm-melee-table .mt-practice-overview-wallet { min-width:0; }
+.alchm-melee-table details.mt-practice-wallet { min-width:0; border:1px solid #98b1ce44; border-radius:10px; background:#101b2c; }
+.alchm-melee-table details.mt-practice-wallet > summary { min-height:44px; padding:10px 12px; cursor:pointer; color:#f0d6a5; font-size:12px; line-height:1.6; }
+.alchm-melee-table details.mt-practice-wallet > summary:focus-visible { outline:2px solid #f6cf83; outline-offset:3px; border-radius:8px; }
+.alchm-melee-table .mt-practice-wallet .mt-wallet-summary-label { font-weight:600; }
+.alchm-melee-table .mt-practice-wallet .mt-wallet-summary-values { display:flex; flex-wrap:wrap; gap:2px 12px; margin-top:4px; color:#c8d9ed; font-size:11px; }
+.alchm-melee-table .mt-practice-wallet .mt-wallet-summary-values > span { white-space:nowrap; }
+.alchm-melee-table .mt-practice-wallet .mt-practice-wallet-body { padding:0 12px 8px; border-top:1px solid #98b1ce33; }
+.alchm-melee-table .mt-practice-wallet .mt-practice-wallet-body > h3 { margin-top:12px; }
+.alchm-melee-table .player-avatar-fallback { margin:0; position:absolute; inset:0; display:grid; align-content:center; padding:8px; color:#dbcba9; font-size:11px; line-height:1.5; }
+.alchm-melee-table .player-avatar-fallback[hidden] { display:none; }
+@media(max-width:440px) { .alchm-melee-table .mt-practice-overview { grid-template-columns:76px minmax(0,1fr); gap:10px; } .alchm-melee-table .mt-player-vessel-canvas { height:116px; } }
+.alchm-melee-table .mt-practice-tools h3,
+.alchm-melee-table .mt-reward-breakdown h3,
+.alchm-melee-table .mt-practice-settlement-review h3 { margin:0 0 8px; font-size:15px; color:#f4ddb2; }
+.alchm-melee-table .mt-resource-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:8px 0 12px; }
+.alchm-melee-table .mt-resource-grid > div { min-width:0; padding:10px 8px; border:1px solid #98b1ce33; border-radius:8px; background:#060d1a88; }
+.alchm-melee-table .mt-resource-grid dt { color:#c7d6e9; font-size:12px; overflow-wrap:anywhere; }
+.alchm-melee-table .mt-resource-grid dd { margin:4px 0 0; color:#f5dc9f; font:600 clamp(12px,2.5vw,15px)/1.4 "JetBrains Mono",monospace; overflow-wrap:anywhere; }
+.alchm-melee-table .mt-practice-actions { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+.alchm-melee-table .mt-practice-actions > button,
+.alchm-melee-table .mt-practice-continue > button { min-height:44px; cursor:pointer; }
+.alchm-melee-table .mt-practice-actions > button:focus-visible,
+.alchm-melee-table .mt-practice-continue > button:focus-visible,
+.alchm-melee-table .mt-practice-history button:focus-visible,
+.alchm-melee-table .mt-practice-trick-picker select:focus-visible { outline:2px solid #f6cf83; outline-offset:3px; }
+.alchm-melee-table .mt-practice-review,
+.alchm-melee-table .mt-practice-history { border-top:1px solid #98b1ce33; padding-top:14px; margin-top:12px; }
+.alchm-melee-table .mt-practice-trick-picker { display:flex; align-items:center; flex-wrap:wrap; gap:12px; font-size:12px; color:#d5e0ef; }
+.alchm-melee-table .mt-practice-trick-picker select { min-height:44px; border:1px solid #7c93af; border-radius:8px; background:#142237; color:#f4e5be; padding:8px 12px; font:inherit; }
+.alchm-melee-table .mt-trick-verdict { color:#fae3ab; font-size:14px; line-height:1.6; }
+.alchm-melee-table .mt-practice-card-order { display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); gap:10px; list-style:none; margin:12px 0; padding:0; }
+.alchm-melee-table .mt-practice-card-order li { min-width:0; padding:10px; border:1px solid #8c9fbf44; border-radius:9px; background:#071122; }
+.alchm-melee-table .mt-practice-card-order li.is-winning-card { border-color:#e2bd69; box-shadow:inset 0 0 0 1px #e2bd6944; }
+.alchm-melee-table .mt-practice-card-order li > p { margin:0 0 10px; font-size:12px; color:#d9e5f7; overflow-wrap:anywhere; }
+.alchm-melee-table .mt-practice-card-order li > span { display:block; margin-top:8px; color:#c3d2e5; font-size:11px; overflow-wrap:anywhere; }
+.alchm-melee-table .mt-practice-card-order .mt-played-card { margin:auto; }
+.alchm-melee-table .mt-practice-continue { border-top:1px solid #e2bd6955; margin-top:14px; padding-top:10px; }
+.alchm-melee-table .mt-practice-history ol { padding-left:20px; }
+.alchm-melee-table .mt-practice-history li { padding:8px 0; color:#d9e5f7; font-size:12px; line-height:1.6; }
+.alchm-melee-table .mt-practice-history li > span { display:block; margin-bottom:6px; }
+.alchm-melee-table .mt-practice-history button { min-height:44px; cursor:pointer; }
+.alchm-melee-table .mt-practice-settlement-review { margin:14px 0; padding:12px; border:1px solid #879cb14d; border-radius:10px; background:#101b2c; }
+.alchm-melee-table .mt-practice-settlement-review > summary,
+.alchm-melee-table .mt-reward-allocation > summary { min-height:32px; cursor:pointer; color:#e7d4aa; font-size:13px; line-height:1.6; }
+.alchm-melee-table .mt-reward-total { color:#f3d794; font-size:14px; }
+.alchm-melee-table .mt-reward-breakdown { padding:12px; border:1px solid #c3ad6766; border-radius:10px; background:#111b2c; }
+.alchm-melee-table.is-demo .mt-header { background:#0f1321f5; }
+.alchm-melee-table.is-demo .mt-practice-review { scroll-margin-top:12px; }
+.alchm-melee-table .mt-settlement-view .mt-resource-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.alchm-melee-table .mt-resource-grid dd { white-space:nowrap; overflow-wrap:normal; }
+@media(max-width:640px) {
+  .alchm-melee-table .mt-resource-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .alchm-melee-table .mt-practice-tools { padding:12px; }
+  .alchm-melee-table .mt-practice-card-order { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .alchm-melee-table .mt-practice-actions > button { flex:1 1 140px; }
+  .alchm-melee-table .mt-practice-continue > button { width:100%; }
+}
+
+/* Public observations remain inspectable while a live round advances. */
+.alchm-melee-table .mt-public-round-log { flex-shrink:0; padding:14px; border:1px solid #7a93ad55; border-radius:12px; background:#101b2c; }
+.alchm-melee-table .mt-public-round-log[hidden] { display:none; }
+.alchm-melee-table .mt-public-log-body h3 { margin:0 0 12px; color:#f4ddb2; font-size:16px; line-height:1.5; }
+.alchm-melee-table .mt-public-log-body progress { width:100%; height:8px; accent-color:#e7c47b; }
+.alchm-melee-table .mt-public-trick { margin:8px 0; border:1px solid #98b1ce33; border-radius:8px; background:#071122; }
+.alchm-melee-table .mt-public-trick > summary { padding:12px; min-height:44px; box-sizing:border-box; cursor:pointer; color:#dfcfaa; font-size:13px; line-height:1.6; }
+.alchm-melee-table .mt-public-trick > summary:focus-visible,
+.alchm-melee-table .mt-follow-next:focus-visible { outline:2px solid #f6cf83; outline-offset:2px; }
+.alchm-melee-table .mt-public-trick > p { padding:0 12px; }
+.alchm-melee-table .mt-public-trick ol { margin:12px; padding-left:24px; color:#c5d6eb; font-size:13px; line-height:1.7; overflow-wrap:anywhere; }
+.alchm-melee-table .mt-public-trick li.is-winning-card { color:#f6d794; font-weight:600; }
+.alchm-melee-table .mt-public-next-note { padding:10px 12px; border:1px solid #8bbaac77; border-radius:8px; color:#c7f0e0; font-size:12px; line-height:1.6; }
+.alchm-melee-table .mt-public-settlement-log { margin:14px 0; padding:12px; border:1px solid #879cb14d; border-radius:10px; background:#101b2c; }
+.alchm-melee-table .mt-public-settlement-log > summary { cursor:pointer; min-height:44px; color:#e7d4aa; font-size:14px; line-height:1.6; }
+.alchm-melee-table .mt-follow-next { min-height:44px; cursor:pointer; }
+
+/* Paced demo cards use the same referee and recording as the playable table. */
+.alchm-melee-table .mt-agent-interaction { margin-bottom:16px; padding:14px; border:1px solid #a6bbd566; border-radius:10px; background:#0c192c; }
+.alchm-melee-table .mt-agent-interaction h3 { margin:0 0 8px; color:#f0d6a5; font-size:15px; }
+.alchm-melee-table .mt-agent-status { margin:0 0 12px; font-size:13px; line-height:1.6; color:#e3eaf8; }
+.alchm-melee-table .mt-agent-controls { display:flex; align-items:flex-end; flex-wrap:wrap; gap:10px; }
+.alchm-melee-table .mt-agent-controls label { display:grid; gap:4px; color:#c8d9ed; font-size:12px; }
+.alchm-melee-table .mt-agent-controls select { min-height:44px; max-width:100%; padding:8px; color:#eee0c3; background:#142237; border:1px solid #7c93af; border-radius:8px; font:inherit; }
+.alchm-melee-table .mt-agent-controls button { min-height:44px; cursor:pointer; }
+.alchm-melee-table .mt-agent-controls button:disabled { cursor:default; opacity:.55; }
+.alchm-melee-table .mt-agent-controls :focus-visible { outline:2px solid #f6cf83; outline-offset:3px; }
+.alchm-melee-table .mt-agent-observations { margin:12px 0 0; padding-left:22px; color:#c8d9ed; font-size:13px; line-height:1.7; overflow-wrap:anywhere; }
+.alchm-melee-table .mt-demo-entry { margin:12px 0; padding:12px; border:1px solid #c3ad6744; border-radius:8px; background:#121b2c; }
+.alchm-melee-table .mt-demo-entry h4 { margin:0 0 8px; color:#ead1a0; font-size:13px; }
+.alchm-melee-table .mt-demo-pentacles { color:#f3d794; font-size:13px; line-height:1.6; overflow-wrap:anywhere; }
+@media (prefers-reduced-motion: reduce) {
+  .alchm-melee-table.is-demo .mt-pot-card,
+  .alchm-melee-table.is-demo .mt-sweep-tally,
+  .alchm-melee-table.is-demo .mt-hand-card,
+  .alchm-melee-table.is-demo .mt-played-card,
+  .alchm-melee-table.is-demo .mt-pot,
+  .alchm-melee-table.is-demo .mt-seat { animation:none !important; transition:none !important; }
+}
+@media(max-width:480px) {
+  .alchm-melee-table .mt-public-round-log { order:4; padding:12px; }
+}
+
+/* The board scrolls independently; the player's cards occupy a reserved footer. */
+.alchm-war .aw-pop.is-melee {
+  align-items:center;
+  padding:24px 16px;
+  box-sizing:border-box;
+  overflow:hidden;
+  overscroll-behavior:contain;
+}
+.alchm-war .aw-pop.is-melee .aw-pop-table-wrap {
+  width:min(1180px,100%);
+  height:min(920px,calc(100dvh - 48px));
+  max-height:calc(100dvh - 48px);
+  padding:12px 14px 0;
+}
+.alchm-melee-table {
+  gap:8px;
+  isolation:isolate;
+}
+.alchm-melee-table > .mt-play-scroll {
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  flex:1 1 0;
+  min-width:0;
+  min-height:0;
+  overflow:auto;
+  overflow-anchor:none;
+  overscroll-behavior-y:contain;
+  scrollbar-gutter:stable;
+  scroll-padding:12px;
+  padding:0 2px 6px;
+}
+.alchm-melee-table .mt-play-scroll > .mt-arena,
+.alchm-melee-table .mt-play-scroll > .mt-practice-tools,
+.alchm-melee-table .mt-play-scroll > .mt-ladder,
+.alchm-melee-table .mt-play-scroll > .mt-public-round-log { flex-shrink:0; }
+.alchm-melee-table > .mt-player-area {
+  flex:none;
+  min-width:0;
+  min-height:0;
+  gap:4px;
+  padding:8px 8px max(6px,env(safe-area-inset-bottom));
+  border:1px solid #98b1ce44;
+  border-bottom:0;
+  border-radius:12px 12px 0 0;
+  background:linear-gradient(180deg,#172237,#0a1323);
+  box-shadow:0 -7px 24px #02050c88;
+}
+.alchm-melee-table .mt-player-meta {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px 12px;
+  min-width:0;
+}
+.alchm-melee-table .mt-player-meta > .aw-section-label {
+  flex:1 1 210px;
+  min-width:0;
+  font-size:11px;
+  line-height:1.45;
+  letter-spacing:.04em;
+}
+.alchm-melee-table .mt-player-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.alchm-melee-table .mt-player-actions > button { min-height:44px; padding:8px 12px; font-size:12px; }
+.alchm-melee-table .mt-player-guidance { flex:none; margin:0; color:#cbd5e1; font-size:12px; line-height:1.4; }
+.alchm-melee-table details.mt-player-guidance > summary { width:fit-content; min-height:28px; padding:4px 2px; cursor:pointer; }
+.alchm-melee-table details.mt-player-guidance > :not(summary) { max-height:min(15dvh,120px); overflow:auto; margin:4px 0; }
+.alchm-melee-table .mt-player-area .mt-round-guidance { margin:4px 0; }
+.alchm-melee-table .mt-hand-fan-container { min-width:0; flex:none; perspective:none; }
+.alchm-melee-table .mt-hand-strip {
+  box-sizing:border-box;
+  gap:10px;
+  min-width:0;
+  padding:10px 8px 8px;
+  align-items:stretch;
+  overflow-x:auto;
+  overflow-y:hidden;
+  overflow-anchor:none;
+  overscroll-behavior-x:contain;
+  scroll-snap-type:x proximity;
+  scroll-padding-inline:8px;
+  touch-action:pan-x pan-y;
+}
+.alchm-melee-table .mt-hand-card {
+  box-sizing:border-box;
+  width:124px;
+  height:180px;
+  padding:8px;
+  scroll-snap-align:start;
+  scroll-margin:8px;
+}
+.alchm-melee-table .mt-hand-art { height:94px; flex:0 0 94px; margin:12px 0 2px; }
+.alchm-melee-table .mt-hand-title {
+  flex-shrink:0;
+  padding:0;
+  font-size:12px;
+  line-height:1.15;
+  white-space:normal;
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  max-height:2.3em;
+}
+.alchm-melee-table .mt-hand-stats {
+  flex-shrink:0;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:2px;
+  min-height:26px;
+  padding:0;
+  font-size:10px;
+  line-height:1.2;
+  opacity:1;
+}
+.alchm-melee-table .mt-hand-stats > span { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+.alchm-melee-table .mt-hand-card.is-locked { opacity:.66; }
+.alchm-melee-table .mt-hand-card.is-playable:hover,
+.alchm-melee-table .mt-hand-card.is-playable:focus-visible { transform:translateY(-4px) scale(1.015) !important; }
+.alchm-melee-table .mt-hand-card:focus-visible { outline:2px solid #f6cf83; outline-offset:3px; }
+.alchm-melee-table:not(.has-player-hand) .mt-hand-strip { padding:4px 8px; }
+.alchm-melee-table:not(.has-player-hand) .mt-hand-empty { padding:4px 0; font-size:12px; }
+.alchm-melee-table .mt-settlement-view { box-sizing:border-box; overscroll-behavior:contain; }
+@media(max-width:768px) {
+  .alchm-war .aw-pop.is-melee { padding:0; }
+  .alchm-war .aw-pop.is-melee .aw-pop-table-wrap { width:100%; height:100dvh; max-height:100dvh; border-radius:0; border:0; padding:8px 6px 0; }
+  .alchm-melee-table .mt-header { gap:6px; padding:8px; }
+  .alchm-melee-table .mt-head-left { gap:6px; }
+  .alchm-melee-table .mt-title { font-size:17px; }
+  .alchm-melee-table .mt-title-mark { width:30px; height:30px; font-size:20px; }
+  .alchm-melee-table .mt-sub { font-size:9px; letter-spacing:.03em; }
+  .alchm-melee-table .mt-head-right { gap:6px; }
+  .alchm-melee-table .mt-btn { min-height:40px; padding:6px 8px; font-size:10px; }
+  .alchm-melee-table .mt-trump-badge { padding:5px 8px; font-size:10px; }
+  .alchm-melee-table .mt-trick-pill { padding:5px 8px; font-size:10px; }
+  .alchm-melee-table .mt-player-meta > .aw-section-label { flex-basis:160px; }
+  .alchm-melee-table .mt-player-actions > button { padding:8px 10px; font-size:11px; }
+  .alchm-melee-table .mt-hand-card { width:112px; height:166px; padding:7px; }
+  .alchm-melee-table .mt-hand-art { height:84px; flex-basis:84px; }
+  .alchm-melee-table .mt-hand-title { font-size:11px; }
+}
+@media(max-height:540px) and (orientation:landscape) {
+  .alchm-melee-table .mt-header { flex-wrap:nowrap; align-items:center; padding:4px 8px; }
+  .alchm-melee-table .mt-head-left { flex:none; }
+  .alchm-melee-table .mt-head-right { flex-wrap:nowrap; min-width:0; overflow-x:auto; }
+  .alchm-melee-table .mt-head-right > * { flex:none; }
+  .alchm-melee-table .mt-title { font-size:15px; }
+  .alchm-melee-table .mt-sub { font-size:8px; }
+  .alchm-melee-table .mt-hand-card { width:104px; height:144px; padding:6px; }
+  .alchm-melee-table .mt-hand-art { height:66px; flex-basis:66px; }
+  .alchm-melee-table .mt-hand-title { font-size:10px; }
+  .alchm-melee-table .mt-hand-stats { font-size:9px; min-height:24px; }
+  .alchm-melee-table .mt-player-area { padding-top:4px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .alchm-melee-table .mt-hand-card,
+  .alchm-melee-table .mt-hand-card::after { animation:none; transition:none; }
+  .alchm-melee-table .mt-hand-card.is-playable:hover,
+  .alchm-melee-table .mt-hand-card.is-playable:focus-visible { transform:none !important; }
+}
+
+/* Keep the main demo actions compact; optional tools open over the board. */
+.alchm-war .aw-pop.is-melee > .aw-pop-close { display:none; }
+.alchm-melee-table.is-demo .mt-header {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:6px 10px;
+  padding:8px 10px;
+  z-index:40;
+}
+.alchm-melee-table.is-demo .mt-head-left { grid-column:1; grid-row:1; min-width:0; }
+.alchm-melee-table.is-demo .mt-trick-pill { grid-column:2; grid-row:1; justify-self:end; }
+.alchm-melee-table.is-demo .mt-head-right { grid-column:1 / -1; grid-row:2; gap:6px; flex-wrap:nowrap; justify-content:space-between; min-width:0; }
+.alchm-melee-table.is-demo .mt-head-right > * { flex:none; }
+.alchm-melee-table.is-demo .mt-head-right .mt-btn { min-height:40px; padding:6px 8px; font-size:10px; }
+.alchm-melee-table.is-demo .mt-trump-badge { padding:6px 8px; font-size:10px; }
+.alchm-melee-table.is-demo .mt-title-mark { width:30px; height:30px; font-size:20px; }
+.alchm-melee-table.is-demo .mt-title { font-size:17px; }
+.alchm-melee-table.is-demo .mt-sub { font-size:9px; letter-spacing:.02em; }
+.alchm-melee-table.is-demo .mt-btn-close { width:40px; height:40px; }
+.alchm-melee-table .mt-more-tools { position:relative; }
+.alchm-melee-table .mt-more-tools > summary { display:flex; align-items:center; justify-content:center; box-sizing:border-box; list-style:none; cursor:pointer; }
+.alchm-melee-table .mt-more-tools > summary::-webkit-details-marker { display:none; }
+.alchm-melee-table .mt-more-tools-body { position:absolute; right:0; top:calc(100% + 8px); z-index:60; display:grid; gap:8px; min-width:200px; padding:12px; background:#142034; border:1px solid #a18b60; border-radius:10px; box-shadow:0 10px 32px #000b; }
+.alchm-melee-table .mt-more-tools:not([open]) .mt-more-tools-body { display:none; }
+.alchm-melee-table .mt-more-tools-body > * { justify-content:center; }
+.alchm-melee-table .mt-player-meta > .aw-section-label { font-size:10px; letter-spacing:.025em; line-height:1.4; }
+.alchm-melee-table .mt-player-guidance:empty { display:none; }
+.alchm-melee-table .mt-player-guidance .mt-round-guidance { margin:0; font-size:11px; line-height:1.45; }
+.alchm-melee-table .mt-seat-scores { flex-wrap:wrap; }
+.alchm-melee-table .mt-score-pts { white-space:normal; }
+.alchm-melee-table .mt-played-card.is-inverted .mt-card-art { transform:rotate(180deg); }
+@media(min-width:1000px) {
+  .alchm-melee-table.is-demo .mt-header { grid-template-columns:minmax(180px,1fr) auto auto; }
+  .alchm-melee-table.is-demo .mt-head-right { grid-column:3; grid-row:1; justify-content:flex-end; }
+}
+@media(max-height:540px) and (orientation:landscape) {
+  .alchm-melee-table.is-demo .mt-header { grid-template-columns:minmax(150px,1fr) auto auto; padding:4px 8px; }
+  .alchm-melee-table.is-demo .mt-head-right { grid-column:3; grid-row:1; justify-content:flex-end; overflow:visible; gap:4px; }
+  .alchm-melee-table.is-demo .mt-head-right .mt-btn { font-size:9px; padding:4px 6px; min-height:36px; }
+  .alchm-melee-table.is-demo .mt-trump-badge { font-size:9px; padding:4px 6px; }
+  .alchm-melee-table.is-demo .mt-btn-close { width:36px; height:36px; }
+  .alchm-melee-table.is-demo .mt-title { font-size:15px; }
+}
+@media(max-height:540px) and (orientation:landscape) {
+  .alchm-war .aw-pop.is-melee { padding:0; }
+  .alchm-war .aw-pop.is-melee .aw-pop-table-wrap { width:100%; height:100dvh; max-height:100dvh; padding:4px 6px 0; border:0; border-radius:0; }
+  .alchm-melee-table .mt-hand-card { height:132px; }
+  .alchm-melee-table .mt-hand-art { height:58px; flex-basis:58px; margin:10px 0 0; }
+  .alchm-melee-table .mt-player-actions > button { min-height:36px; padding:5px 8px; font-size:10px; }
+  .alchm-melee-table .mt-player-area { padding:4px 6px; }
+}
+
+/* Public trick context and card inspection support the compact hand. */
+.alchm-melee-table .mt-arena { flex-direction:column; }
+.alchm-melee-table .mt-current-leader { align-self:stretch; flex:none; margin:8px 12px 0; padding:7px 10px; border:1px solid #c3ad6744; border-radius:8px; background:#121d30; color:#efdbac; font-size:12px; line-height:1.5; text-align:center; overflow-wrap:anywhere; }
+.alchm-melee-table .mt-arena-waiting { position:absolute; top:16px; left:16px; right:16px; margin:0; color:#cad5e8; text-align:center; font-size:13px; line-height:1.6; }
+.alchm-melee-table .mt-pot-actor { display:block; box-sizing:border-box; width:76px; margin:3px -8px 0; padding:2px 3px; border-radius:4px; background:#080f1ee8; color:#ddd8be; font-size:9px; line-height:1.3; text-align:center; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.alchm-melee-table .mt-card-help.is-explanation { color:#f5d99c; }
+.alchm-melee-table .mt-hand-strip:focus-visible { outline:2px solid #f6cf83; outline-offset:-2px; border-radius:8px; }
+@media(max-width:768px) {
+  .alchm-melee-table .mt-pot-card { width:84px; display:flex; flex-direction:column; align-items:center; }
+  .alchm-melee-table .mt-pot-actor { width:84px; margin:3px 0 0; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; max-height:2.9em; }
+  .alchm-melee-table .mt-current-leader { font-size:11px; margin:8px 8px 0; }
+}
+@media(max-width:480px) {
+  .alchm-melee-table .mt-arena-waiting { position:static; grid-column:1 / -1; order:-1; }
+}

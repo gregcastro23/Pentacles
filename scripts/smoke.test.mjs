@@ -130,6 +130,7 @@ globalThis.document = globalThis.document || {
     classList: makeClassList(),
     style: {},
     appendChild: () => {},
+    append: () => {},
     querySelector: () => null,
     querySelectorAll: () => [],
   },
@@ -153,6 +154,15 @@ if (typeof globalThis.window.openMyPentacles !== 'function') {
 }
 if (typeof globalThis.window.openFactionWar !== 'function') {
   throw new Error('window.openFactionWar was not registered on window!')
+}
+if (typeof globalThis.window.openLiveRound !== 'function') {
+  throw new Error('window.openLiveRound was not registered on window!')
+}
+if (typeof globalThis.window.openDemoGuide !== 'function') {
+  throw new Error('window.openDemoGuide was not registered on window!')
+}
+if (typeof globalThis.window.quickJoinZoneRound !== 'function') {
+  throw new Error('window.quickJoinZoneRound was not registered on window!')
 }
 if (typeof globalThis.window.openAlchmChart !== 'function') {
   throw new Error('window.openAlchmChart was not registered on window!')
