@@ -10,6 +10,7 @@
 import assert from "node:assert/strict";
 import "../public/arcanaTrickEngine.js";
 import { FactionWarInstance } from "../src/alchm-chart/faction-war.js";
+import { continuePracticeRound } from "../src/alchm-chart/practice-round.js";
 import { buildZones, buildTables } from "../src/alchm-chart/war-model.js";
 
 const Engine = globalThis.ArcanaTrickEngine;
@@ -106,7 +107,27 @@ console.log("▶ 3 · FactionWar selectZone and autoOpenTable");
   assert.ok(shownTable !== null, "showMeleeTable was called for live zone table");
   assert.equal(shownTable.tableId, 42, "table 42 was opened");
 
-  console.log("  ✓ selectZone(zoneId, { autoOpenTable: true }) routes directly to active War Table");
+  // Verify activeByZone prefers unresolved active table over settled table in the same zone
+  // including SATS-JSON tagged enums ({ tag: "Resolved" }) and timestamp objects
+  const built = buildTables([
+    { table_id: 40, zone_id: 4, round_index: 1, state: "Resolved" },
+    { table_id: 41, zone_id: 4, round_index: 2, state: { tag: "Playing" }, trump_suit: { tag: "Pentacles" }, opened_at: { __timestamp_micros_since_unix_epoch__: 1770000000000000 } },
+    { table_id: 42, zone_id: 4, round_index: 3, state: { tag: "Resolved" }, resolved_at: { some: { __timestamp_micros_since_unix_epoch__: 1770000060000000 } } },
+  ], [], [], {});
+  assert.equal(built.activeByZone[4].tableId, 41, "activeByZone[4] selects active Playing table 41");
+  assert.equal(built.activeByZone[4].trumpSuit, "pentacles", "tagged trump_suit decodes to lowercase suit name");
+  assert.equal(built.activeByZone[4].openedAt, 1770000000000, "SATS-JSON opened_at timestamp decodes to ms");
+  assert.equal(built.byId[42].state, "Resolved", "SATS-JSON { tag: 'Resolved' } decodes to 'Resolved'");
+  assert.equal(built.byId[42].resolvedAt, 1770000060000, "SATS-JSON Option<Timestamp> resolved_at decodes to ms");
+  assert.equal(built.byZone[4].tableId, 41, "byZone[4] prefers active table 41 over settled table 42");
+
+  // Verify playImmediately opens an interactive 12-trick skirmish when the seeker is not seated on the live table
+  shownTable = null;
+  war.selectZone(4, { playImmediately: true });
+  assert.ok(shownTable !== null, "showMeleeTable was called for playImmediately");
+  assert.equal(shownTable.isPractice, true, "playImmediately opens interactive 12-trick skirmish when not seated");
+
+  console.log("  ✓ selectZone(zoneId, { autoOpenTable: true / playImmediately: true }) and activeByZone verified");
 }
 
 // ── 4. Offline Practice Table Fallback & Playability ─────────────────────────
@@ -157,9 +178,14 @@ console.log("▶ 4 · Offline Practice Table Fallback & Playability when no live
   war._handlePracticeCardPlay(practiceTable, cardToPlay.card_id, mockMt);
 
   assert.ok(updatedTable !== null, "mt.setData was called after card play");
-  assert.equal(practiceTable.currentTrick, 2, "trick advanced from 1 to 2");
+  assert.equal(practiceTable.currentTrick, 1, "the completed trick stays visible for review");
+  assert.equal(practiceTable.reviewPending, true, "practice pauses for the player to review");
+  assert.equal(practiceTable.turnSeat, null, "cards stay locked during review");
+  assert.equal(continuePracticeRound(practiceTable, Engine), true, "explicit Continue advances the round");
+  assert.equal(practiceTable.currentTrick, 2, "Continue advances from trick 1 to 2");
   assert.equal(practiceTable.seats[0].handRemaining, 11, "human hand spent 1 card (11 remaining)");
-  assert.equal(practiceTable.plays.length, 6, "all 6 seats (1 human + 5 AI) made legal plays in trick 1");
+  assert.equal(practiceTable.plays.filter(p => p.trickNumber === 1).length, 6, "all 6 seats played trick 1");
+  assert.equal(practiceTable.turnSeat, practiceTable.seats[0].seatId, "AI seats before the human have already played the next trick");
 
   const winningSeat = practiceTable.seats.find((s) => (s.score || 0) > 0 || (s.tricksWon || 0) > 0);
   assert.ok(winningSeat, "a winning seat took the trick and scored");

@@ -1,0 +1,25 @@
+.pk-player-guide { width:min(680px,calc(100vw - 28px)); max-height:calc(100dvh - 36px); box-sizing:border-box; margin:auto; padding:0; overflow:auto; border:1px solid #8e805a; border-radius:20px; background:#0b1325; color:#edf2fc; box-shadow:0 20px 90px #000b; font:14px/1.65 system-ui,sans-serif; }
+.pk-player-guide::backdrop { background:#020611b8; backdrop-filter:blur(5px); }
+.pk-player-guide-header { position:sticky; top:0; z-index:1; display:flex; flex-wrap:nowrap; align-items:flex-start; justify-content:space-between; gap:18px; padding:20px 24px; background:#0b1325f5; border-bottom:1px solid #ffffff1a; backdrop-filter:blur(12px); }
+.pk-player-guide-kicker { margin:0 0 4px; color:#cbb574; font-size:11px; text-transform:uppercase; letter-spacing:.12em; }
+.pk-player-guide h2 { margin:0; font-size:clamp(22px,5vw,30px); line-height:1.2; }
+.pk-player-guide button { min-height:44px; border:1px solid #53647f; border-radius:9px; background:#17233a; color:#f0e6cd; padding:8px 14px; font:600 13px/1.4 system-ui,sans-serif; cursor:pointer; }
+.pk-player-guide button:disabled { opacity:.5; cursor:default; }
+.pk-player-guide button:focus-visible { outline:2px solid #f1dc9b; outline-offset:3px; }
+.pk-player-guide-close { flex-shrink:0; }
+.pk-player-guide-progress { padding:16px 24px 0; color:#c1cde1; font-size:12px; }
+.pk-player-guide progress { display:block; width:100%; height:7px; margin-top:10px; accent-color:#d7bf7c; }
+.pk-player-guide-body { padding:18px 24px 4px; }
+.pk-player-guide h3 { margin:0 0 10px; color:#f1dfad; font-size:22px; line-height:1.25; }
+.pk-player-guide h3:focus { outline:none; }
+.pk-player-guide-body p { margin:0 0 12px; color:#e0e8f6; }
+.pk-player-guide-body ul { margin:0; padding-left:21px; color:#bdcbe1; }
+.pk-player-guide-body li { margin:10px 0; padding-left:3px; }
+.pk-player-guide-actions { display:flex; flex-wrap:wrap; gap:8px; padding:10px 24px 14px; }
+.pk-player-guide-actions button { background:#302c23; border-color:#a58e59; }
+.pk-player-guide-actions p { flex-basis:100%; margin:0; color:#b8c8df; font-size:12px; }
+.pk-player-guide-actions p:empty { display:none; }
+.pk-player-guide-navigation { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 24px; border-top:1px solid #ffffff1a; background:#101c30; }
+.pk-player-guide-navigation > div { display:flex; gap:8px; margin-left:auto; }
+.pk-player-guide [hidden] { display:none; }
+@media(max-width:480px) { .pk-player-guide-header { padding:16px; gap:10px; } .pk-player-guide-progress { padding:14px 16px 0; } .pk-player-guide-body { padding:16px 16px 4px; } .pk-player-guide-actions { padding:8px 16px 14px; } .pk-player-guide-navigation { padding:14px 16px; flex-wrap:wrap; } .pk-player-guide-close { max-width:100px; } }

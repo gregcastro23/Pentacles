@@ -30,7 +30,7 @@ import {
   updateFootRingEsmsAndSurge,
 } from './avatar-foot-ring';
 import { liveWalletSync } from './live-wallet-sync';
-import { resolveAgentAppearance } from './vessel-appearance-manifest';
+import { resolveAgentAppearance, type VesselAppearanceProfile } from './vessel-appearance-manifest';
 import { createVesselSilhouette } from './vessel-silhouettes';
 import { tailoredTorso, pleatedSkirt } from './vessel-tailoring';
 import { attachPortraitHead } from './vessel-portrait-head';
@@ -312,6 +312,19 @@ function sharedShapes(avatar: THREE.Group) {
   return <T extends THREE.BufferGeometry>(key: string, create: () => T): T => leaseVesselGeometry(leases!, key, create);
 }
 
+function applyBodyProportions(rig: THREE.Group, features: THREE.Group, appearance: VesselAppearanceProfile) {
+  const bounded = (value: number | undefined, min: number, max: number) =>
+    typeof value === 'number' && Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : 1;
+  const height = bounded(appearance.bodyProportions?.height, .88, 1.12);
+  const build = bounded(appearance.bodyProportions?.build, .82, 1.18);
+  rig.scale.set(build, height, build);
+  // Local face proportions move the eyes and brow in front of the curved head.
+  // Portrait-backed historical heads retain their authored positioning.
+  const localFace = appearance.bodyProportions !== undefined;
+  features.scale.x = localFace ? appearance.headSilhouette.faceProportion.jawWidth : 1;
+  features.position.z = localFace ? .28 * appearance.headSilhouette.faceProportion.browDepth - .225 : 0;
+}
+
 /**
  * Creates the complete 3D Vessel Avatar hierarchy for any rated agent.
  */
@@ -345,6 +358,7 @@ export function createVesselAvatarMesh(
   const primaryStat = agent.archetype.primary;
   const statHex = SACRED_STAT_HEX_COLORS[primaryStat] ?? factionHex;
   const statColor = new THREE.Color(statHex);
+  const eyeColor = appearance.paletteOverrides.eyeHex ? new THREE.Color(appearance.paletteOverrides.eyeHex) : statColor;
 
   // --- Torso Core ---
   const torsoGroup = new THREE.Group();
@@ -383,7 +397,7 @@ export function createVesselAvatarMesh(
   headGroup.name = 'HeadCrown';
   headGroup.position.set(0, 2.15, 0);
 
-  const headGeo = shape('rounded-head', () => new THREE.SphereGeometry(0.28, 24, 18));
+  const headGeo = shape('rounded-head', () => new THREE.SphereGeometry(0.28, 36, 28));
   const headMat = new THREE.MeshStandardMaterial({
     color: appearance.paletteOverrides.skinOrMaterialToneHex,
     roughness: 0.65,
@@ -395,11 +409,11 @@ export function createVesselAvatarMesh(
   headMesh.name = 'HeadMesh';
   headMesh.scale.set(appearance.headSilhouette.faceProportion.jawWidth, appearance.headSilhouette.faceProportion.cranialHeight, appearance.headSilhouette.faceProportion.browDepth);
   headGroup.add(headMesh);
-  const neck = new THREE.Mesh(shape('rounded-neck', () => new THREE.CylinderGeometry(.11, .13, .18, 16)), headMat);
+  const neck = new THREE.Mesh(shape('rounded-neck', () => new THREE.CylinderGeometry(.11, .13, .18, 24)), headMat);
   neck.name = 'NeckMesh'; neck.position.y = -.31; headGroup.add(neck);
 
   // Crown circlet
-  const circletGeo = shape('circlet', () => new THREE.TorusGeometry(0.32, 0.03, 10, 24));
+  const circletGeo = shape('circlet', () => new THREE.TorusGeometry(0.32, 0.03, 16, 48));
   const circletMat = new THREE.MeshStandardMaterial({
     color: statColor,
     metalness: 0.95,
@@ -434,10 +448,10 @@ export function createVesselAvatarMesh(
 
   const eyeGeo = shape('eye', () => new THREE.BoxGeometry(0.045, 0.025, 0.03));
   const eyeMat = new THREE.MeshStandardMaterial({
-    color: statColor,
+    color: eyeColor,
     roughness: 0.1,
     metalness: 0.9,
-    emissive: statColor,
+    emissive: eyeColor,
     emissiveIntensity: 0.75,
   });
 
@@ -455,10 +469,10 @@ export function createVesselAvatarMesh(
   headGroup.add(facialFeatures);
 
   // --- Two-Bone Articulated Arms ---
-  const upperArmGeo = shape('tailored-upper-arm', () => new THREE.CapsuleGeometry(0.115, 0.18, 6, 16));
-  const elbowJointGeo = shape('elbow', () => new THREE.SphereGeometry(0.065, 12, 10));
-  const forearmGeo = shape('tailored-forearm', () => new THREE.CapsuleGeometry(0.09, 0.17, 6, 16));
-  const handSocketGeo = shape('rounded-hand', () => new THREE.SphereGeometry(0.085, 12, 10));
+  const upperArmGeo = shape('tailored-upper-arm', () => new THREE.CapsuleGeometry(0.115, 0.18, 10, 24));
+  const elbowJointGeo = shape('elbow', () => new THREE.SphereGeometry(0.065, 20, 16));
+  const forearmGeo = shape('tailored-forearm', () => new THREE.CapsuleGeometry(0.09, 0.17, 10, 24));
+  const handSocketGeo = shape('rounded-hand', () => new THREE.SphereGeometry(0.085, 20, 16));
   const armMat = new THREE.MeshStandardMaterial({
     color: appearance.paletteOverrides.primaryGarmentHex,
     roughness: 0.8,
@@ -535,9 +549,9 @@ export function createVesselAvatarMesh(
   rightArm.add(rightElbow);
 
   // Tailored cuffs and small thumbs complete the articulated hands without extra rigs.
-  const cuffGeometry = shape('tailored-cuff', () => new THREE.CylinderGeometry(.093, .093, .09, 16));
+  const cuffGeometry = shape('tailored-cuff', () => new THREE.CylinderGeometry(.093, .093, .09, 24));
   const cuffMaterial = new THREE.MeshStandardMaterial({ color: appearance.paletteOverrides.secondaryTrimHex, roughness: .7, metalness: .12 });
-  const thumbGeometry = shape('rounded-thumb', () => new THREE.CapsuleGeometry(.026, .045, 4, 8));
+  const thumbGeometry = shape('rounded-thumb', () => new THREE.CapsuleGeometry(.026, .045, 6, 12));
   for (const [forearm, hand, side] of [[leftForearm, leftHandSocket, -1], [rightForearm, rightHandSocket, 1]] as const) {
     const cuff = new THREE.Mesh(cuffGeometry, cuffMaterial); cuff.position.y = -.28; forearm.add(cuff);
     const thumb = new THREE.Mesh(thumbGeometry, handMat);
@@ -579,9 +593,9 @@ export function createVesselAvatarMesh(
   const calfMat = lowerBodyStyle === 'armored-cuisses' ? steelMat : lowerBodyStyle === 'tunic-greaves' ? goldMat : clothMat;
   const bootMat = lowerBodyStyle === 'armored-cuisses' ? steelMat : leatherMat;
 
-  const thighGeo = shape('tailored-thigh', () => new THREE.CapsuleGeometry(.115, .23, 6, 16));
-  const kneeGeo = shape('tailored-knee', () => new THREE.SphereGeometry(.1, 12, 10));
-  const calfGeo = shape('tailored-calf', () => new THREE.CapsuleGeometry(.085, .25, 6, 16));
+  const thighGeo = shape('tailored-thigh', () => new THREE.CapsuleGeometry(.115, .23, 10, 24));
+  const kneeGeo = shape('tailored-knee', () => new THREE.SphereGeometry(.1, 20, 16));
+  const calfGeo = shape('tailored-calf', () => new THREE.CapsuleGeometry(.085, .25, 10, 24));
   const bootGeo = shape('tailored-boot', () => new THREE.BoxGeometry(.18, .12, .28));
 
   // Left Leg: hipPivot -> thigh -> kneePivot -> calf -> boot
@@ -666,7 +680,7 @@ export function createVesselAvatarMesh(
   haloGroup.position.set(0, 2.1, -0.15);
   haloGroup.rotation.x = Math.PI / 4;
 
-  const haloGeo = shape('astral-halo', () => new THREE.TorusGeometry(0.75, 0.03, 8, 32));
+  const haloGeo = shape('astral-halo', () => new THREE.TorusGeometry(0.75, 0.03, 14, 64));
   const haloMat = new THREE.MeshBasicMaterial({
     color: agent.surge.active ? 0xffea00 : factionColor,
     transparent: true,
@@ -797,6 +811,7 @@ export function createVesselAvatarMesh(
   }
 
   root.add(rig);
+  applyBodyProportions(rig, facialFeatures, appearance);
 
   // Setup Root Metadata
   root.userData = {
@@ -842,6 +857,7 @@ export function createVesselAvatarMesh(
     offHand: silhouette.offHand,
     silhouette,
     appearance,
+    appearanceMaterials: { cloth: [torsoMat, armMat, clothMat], skin: [headMat, handMat, skinMat], trim: [cuffMaterial] },
     appearanceSignature: JSON.stringify(appearance),
     sealSignature: JSON.stringify(agent.seals),
     dominantElement: resolveDominantEsms(agent),
@@ -1281,14 +1297,8 @@ export function updateVesselAvatarAnimation(
     corona.scale.x *= pulse;
     corona.scale.z *= pulse;
   }
-  const targetQuaternion = workspace.targetQuaternion;
-  for (const { rest: { object }, target: pose } of workspace.entries) {
-    object.position.lerp(pose.position, alpha);
-    object.scale.lerp(pose.scale, alpha);
-    object.quaternion.slerp(targetQuaternion.setFromEuler(pose.rotation), alpha);
-  }
-
-  // Additive Gaze IK: Look at rival avatar's head without mutating cached rest transforms
+  // Compose bounded gaze into this frame's pose target, never the previously gazed head.
+  let applyGaze = false;
   if (lookAtWorldPos && u.headGroup) {
     let gazeWeight = 1.0;
     if (state === 'stagger' || state === 'victory') {
@@ -1323,10 +1333,18 @@ export function updateVesselAvatarAnimation(
       const clampedPitch = THREE.MathUtils.clamp(rawPitch, -0.35, 0.35) * gazeWeight;
 
       const additiveEuler = workspace.gazeEuler.set(clampedPitch, clampedYaw, 0, 'YXZ');
-      const additiveQuat = workspace.gazeQuaternion.setFromEuler(additiveEuler);
-
-      u.headGroup.quaternion.multiply(additiveQuat);
+      workspace.gazeQuaternion.setFromEuler(additiveEuler);
+      applyGaze = true;
     }
+  }
+
+  const targetQuaternion = workspace.targetQuaternion;
+  for (const { rest: { object }, target: pose } of workspace.entries) {
+    object.position.lerp(pose.position, alpha);
+    object.scale.lerp(pose.scale, alpha);
+    targetQuaternion.setFromEuler(pose.rotation);
+    if (applyGaze && object === u.headGroup) targetQuaternion.multiply(workspace.gazeQuaternion);
+    object.quaternion.slerp(targetQuaternion, alpha);
   }
 
   const material = u.wardShield.material as THREE.MeshBasicMaterial;
@@ -1540,6 +1558,10 @@ export function refreshVesselFromPayload(avatar: THREE.Group, payload: RatedAgen
   const factionColor = new THREE.Color(FACTION_HEX_COLORS[agent.faction] ?? '#00daf3');
   const statColor = new THREE.Color(SACRED_STAT_HEX_COLORS[agent.archetype.primary]);
   const appearance = agent.appearance ?? resolveAgentAppearance(agent.key, agent.faction, agent.archetype);
+  applyBodyProportions(u.rig, u.facialFeatures, appearance);
+  for (const material of u.appearanceMaterials?.cloth ?? []) material.color.set(appearance.paletteOverrides.primaryGarmentHex);
+  for (const material of u.appearanceMaterials?.skin ?? []) material.color.set(appearance.paletteOverrides.skinOrMaterialToneHex);
+  for (const material of u.appearanceMaterials?.trim ?? []) material.color.set(appearance.paletteOverrides.secondaryTrimHex);
   const torsoMaterial = (u.torsoGroup.getObjectByName('TorsoMesh') as THREE.Mesh).material as THREE.MeshStandardMaterial;
   torsoMaterial.color.set(appearance.paletteOverrides.primaryGarmentHex);
   torsoMaterial.emissive.copy(factionColor);
@@ -1588,10 +1610,11 @@ export function refreshVesselFromPayload(avatar: THREE.Group, payload: RatedAgen
     (u.browMesh.material as THREE.MeshStandardMaterial).color.set(appearance.paletteOverrides.hairOrCrownHex);
   }
   if (u.leftEye && u.rightEye) {
-    (u.leftEye.material as THREE.MeshStandardMaterial).color.copy(statColor);
-    (u.leftEye.material as THREE.MeshStandardMaterial).emissive.copy(statColor);
-    (u.rightEye.material as THREE.MeshStandardMaterial).color.copy(statColor);
-    (u.rightEye.material as THREE.MeshStandardMaterial).emissive.copy(statColor);
+    const eyeColor = appearance.paletteOverrides.eyeHex ? new THREE.Color(appearance.paletteOverrides.eyeHex) : statColor;
+    (u.leftEye.material as THREE.MeshStandardMaterial).color.copy(eyeColor);
+    (u.leftEye.material as THREE.MeshStandardMaterial).emissive.copy(eyeColor);
+    (u.rightEye.material as THREE.MeshStandardMaterial).color.copy(eyeColor);
+    (u.rightEye.material as THREE.MeshStandardMaterial).emissive.copy(eyeColor);
   }
   captureRestTransforms(avatar);
   applyVesselShadowPolicy(avatar);

@@ -266,6 +266,7 @@ export function dealHandFromCards(sourceCards = [], seed = 12345) {
       rank,
       is_major: isMajor,
       isMajor: isMajor,
+      inverted: !!c.inverted,
       attack: Number(c.attack || (isMajor ? 16 : 10)),
       played: false,
     };

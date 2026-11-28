@@ -1,3 +1,4 @@
+import { zoneName } from '../../shared/zone-name.js';
 /**
  * ============================================================================
  * Pentacles — 3D 11-Zone Pentacle Court Arena (PentacleArena3D)
@@ -23,6 +24,9 @@ import {
   type SealTier,
   FIXTURE_AGENTS,
   SEAL_TIERS,
+  SACRED_STAT_KEYS,
+  computeRelativeAdvantage,
+  resolveArchetype,
 } from './rating-contract';
 import {
   updateFootRing,
@@ -352,13 +356,7 @@ function createConduitInstancedMesh(
   return instanced;
 }
 
-const ROMAN_NUMERALS = ['I', 'II', 'III', 'IV', 'V'];
-
-export function getZoneTitle(zoneId: number): string {
-  if (zoneId <= 4) return `House ${ROMAN_NUMERALS[zoneId]}`;
-  if (zoneId <= 9) return `Spire ${ROMAN_NUMERALS[zoneId - 5]}`;
-  return 'The Crown Zenith';
-}
+export const getZoneTitle = zoneName;
 
 const BATCHED_SEAL_TIERS: readonly SealTier[] = SEAL_TIERS;
 /** Hovered foot rings render 8% larger than their animated scale. */
@@ -550,7 +548,10 @@ export class PentacleArena3D {
     let rendererInstance: THREE.WebGLRenderer | any = null;
     try {
       if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
-        rendererInstance = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        rendererInstance = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+        rendererInstance.outputColorSpace = THREE.SRGBColorSpace;
+        rendererInstance.toneMapping = THREE.ACESFilmicToneMapping;
+        rendererInstance.toneMappingExposure = 1.12;
         rendererInstance.shadowMap.enabled = true;
         rendererInstance.shadowMap.type = THREE.PCFShadowMap;
         if (this.container && typeof this.container.appendChild === 'function') {
@@ -1181,12 +1182,13 @@ export class PentacleArena3D {
     }
 
     const dpr = Math.min(typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1, 2);
-    canvas.width = Math.round(256 * dpr);
-    canvas.height = Math.round(128 * dpr);
+    const scale = dpr * 2;
+    canvas.width = Math.round(256 * scale);
+    canvas.height = Math.round(128 * scale);
     const ctx = canvas.getContext('2d');
 
     if (ctx) {
-      ctx.scale(dpr, dpr);
+      ctx.scale(scale, scale);
       ctx.clearRect(0, 0, 256, 128);
 
       // Container background
@@ -1225,8 +1227,13 @@ export class PentacleArena3D {
     }
 
     const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
     texture.generateMipmaps = true;
     texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    if (this.renderer?.capabilities?.getMaxAnisotropy) {
+      texture.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy() || 1);
+    }
     const spriteMat = new THREE.SpriteMaterial({ map: texture, transparent: true });
     const sprite = new THREE.Sprite(spriteMat);
     sprite.scale.set(3.2, 1.6, 1.0);
@@ -1254,48 +1261,49 @@ export class PentacleArena3D {
     element?: EsmsAudioElement
   ): Promise<void> {
     if (this.destroyed || !this.zones.has(zoneId)) return Promise.resolve();
-    const attackerId = typeof attacker === 'string' ? attacker : attacker.key;
-    const defenderId = typeof defender === 'string' ? defender : defender.key;
-    if (attackerId === defenderId) return Promise.resolve();
+    const normalizedId = (value: string): string => value.trim().normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/^sir\s+/, '')
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     const resolveAgent = (id: string): RatedAgentPayload | null => {
-      const norm = id.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-      const fix = FIXTURE_AGENTS.find(a => a.key === id || a.key.includes(norm) || norm.includes(a.key));
+      const norm = normalizedId(id);
+      if (!norm) return null;
+      const registered = this.avatarRegistry.get(id)
+        ?? [...this.avatarRegistry.values()].find(agent => normalizedId(agent.payload.key) === norm);
+      if (registered) return registered.payload;
+      const fix = FIXTURE_AGENTS.find(agent => normalizedId(agent.key) === norm || normalizedId(agent.handle) === norm);
       if (fix) return fix;
-      const hist = (HISTORICAL_AGENTS as any[]).find(a => a.key === id || a.key?.includes(norm) || norm.includes(a.key?.split('-')[0]) || (a.handle && a.handle.toLowerCase().replace(/[^a-z0-9]+/g, '-') === norm));
+      const hist = HISTORICAL_AGENTS.find(agent => normalizedId(agent.key) === norm || normalizedId(agent.handle) === norm);
       if (hist) {
+        const ratings = Object.fromEntries(SACRED_STAT_KEYS.map(stat => [stat, 25])) as RatedAgentPayload['ratings'];
+        const relativeAdvantage = computeRelativeAdvantage(ratings);
         return {
           key: hist.key,
           handle: hist.handle,
-          title: hist.title || hist.handle,
-          faction: hist.faction ?? 0,
-          ovr: 72,
-          ratings: { power: 65, resilience: 60, agility: 70, perception: 75, wisdom: 80, harmony: 65, intensity: 70 },
-          relativeAdvantage: { power: 0, resilience: 0, agility: 0, perception: 0, wisdom: 0, harmony: 0, intensity: 0 },
-          archetypeTitle: 'Adept',
-          sealTier: 'Copper',
+          faction: hist.faction,
+          factionName: hist.factionName,
+          ratingSource: 'live',
+          provenance: 'historical',
+          isPlaceholder: true,
+          ovr: 25,
+          ratings,
+          relativeAdvantage,
+          archetype: resolveArchetype(relativeAdvantage),
           seals: [],
-          esms: { spirit: 100, essence: 100, matter: 100, substance: 100 },
-          surge: { meter: 40, active: false, surgeType: 'equilibrium', monica: null, monicaState: 'absent', heat: 0.3, reactivity: 0.3, statBoosts: {} },
+          esms: { spirit: 0, essence: 0, matter: 0, substance: 0 },
+          surge: { meter: 0, active: false, surgeType: 'inferno', monica: null, monicaState: 'absent', heat: 0, reactivity: 0, statBoosts: {} },
         };
       }
       return null;
     };
-
-    if (typeof attacker !== 'string') {
-      if (!this.avatarRegistry.has(attackerId)) this.placeAvatarOnZone(zoneId, attacker, 'challenger');
-      else this.refreshAvatar(attacker);
-    } else if (!this.avatarRegistry.has(attackerId)) {
-      const resolved = resolveAgent(attackerId);
-      if (resolved) this.placeAvatarOnZone(zoneId, resolved, 'challenger');
-    }
-
-    if (typeof defender !== 'string') {
-      if (!this.avatarRegistry.has(defenderId)) this.placeAvatarOnZone(zoneId, defender, 'owner');
-      else this.refreshAvatar(defender);
-    } else if (!this.avatarRegistry.has(defenderId)) {
-      const resolved = resolveAgent(defenderId);
-      if (resolved) this.placeAvatarOnZone(zoneId, resolved, 'owner');
-    }
+    const attackerPayload = typeof attacker === 'string' ? resolveAgent(attacker) : attacker;
+    const defenderPayload = typeof defender === 'string' ? resolveAgent(defender) : defender;
+    if (!attackerPayload || !defenderPayload || attackerPayload.key === defenderPayload.key) return Promise.resolve();
+    const attackerId = attackerPayload.key;
+    const defenderId = defenderPayload.key;
+    if (!this.avatarRegistry.has(attackerId)) this.placeAvatarOnZone(zoneId, attackerPayload, 'challenger');
+    else if (typeof attacker !== 'string') this.refreshAvatar(attackerPayload);
+    if (!this.avatarRegistry.has(defenderId)) this.placeAvatarOnZone(zoneId, defenderPayload, 'owner');
+    else if (typeof defender !== 'string') this.refreshAvatar(defenderPayload);
     if (!this.avatarRegistry.has(attackerId) || !this.avatarRegistry.has(defenderId)) return Promise.resolve();
     this.cancelContestsForZone(zoneId);
     this.cancelContestsFor(attackerId);

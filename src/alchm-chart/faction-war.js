@@ -19,6 +19,9 @@ import {
 import { agentDeck, dealHandFromCards, MAJOR_NUMERALS, MAJOR_NAMES, ARCANA_NUMERALS, ARCANA_NAMES, SUIT_GLYPHS, SUIT_COLORS, SUIT_ART, rankName } from "./deck.js";
 import { categoricalChartAnalytics } from "./sign-character.js";
 import MeleeTable from "./melee-table.js";
+import { playPracticeCard, continuePracticeRound, startPracticeRound, advancePracticeAgent } from "./practice-round.js";
+import { registerDemoRound, completeDemoRound, retryDemoRound, getDemoSession } from "./demo-session.js";
+import { calculatePracticeReward } from "./demo-rewards.js";
 import { pickContenders, getFactionChampion, getAgentsByFaction, getAgentByHandle, getAgentByKey } from "./historical-agents.js";
 import { normalizeTarotCard, SHIPPED_CARD_ART } from "./card-model.js";
 
@@ -68,18 +71,13 @@ export class FactionWarInstance {
       queue: this.opts.queue || (this.opts.data && this.opts.data.queue) || [],
       plays: this.opts.plays || (this.opts.data && this.opts.data.plays) || [],
     };
-    const seedEvents = [
-      { idx: 4, glyph: "♂", faction: "Mars", text: "champion Giordano Bruno advanced on House I", kind: "rise", t: nowLabel() },
-      { idx: 3, glyph: "♀", faction: "Venus", text: "champion Emily Dickinson fortified House II", kind: "rise", t: nowLabel() },
-      { idx: 0, glyph: "☉", faction: "Sun", text: "champion Emanuel Swedenborg contested House V", kind: "capture", t: nowLabel() },
-      { idx: 1, glyph: "☽", faction: "Moon", text: "champion William Blake channeled tides at House IV", kind: "rise", t: nowLabel() },
-      { idx: 5, glyph: "♃", faction: "Jupiter", text: "champion Lewis Carroll mobilized at Spire I", kind: "join", t: nowLabel() },
-    ];
-    this.events = (this.opts.events && this.opts.events.length) ? this.opts.events.slice() : seedEvents;
+    this.events = Array.isArray(this.opts.events) ? this.opts.events.slice() : [];
     this.selected = this.opts.selected != null ? this.opts.selected : null; // selected faction idx
     this.selectedZone = this.opts.selectedZone != null ? this.opts.selectedZone : null; // selected zone id (0..10)
     this._prev = null;
     this._unsub = [];
+    this._queuePending = false;
+    this._queueError = '';
     this.dom = {};
   }
 
@@ -107,7 +105,11 @@ export class FactionWarInstance {
     this.el.appendChild(d.body);
     this.el.appendChild(d.tray);
     this.el.appendChild(d.pop);
-    this._popEsc = (e) => { if (e.key === "Escape" && !d.pop.hidden) this.closeAgentProfile(); };
+    this._popEsc = (e) => {
+      if(e.defaultPrevented || document.querySelector('dialog[open]'))return;
+      if(e.key==='Escape' && !d.pop.hidden){e.preventDefault();
+        if(this.opts.practiceOnly && this.hooks.onClose)this.hooks.onClose();else this.closeAgentProfile();}
+    };
     document.addEventListener("keydown", this._popEsc);
     this._subscribeLive();
     this.paint();
@@ -115,6 +117,9 @@ export class FactionWarInstance {
   }
 
   destroy() {
+    this._cancelPractice();
+    this._pendingBoardTable = null;
+    this._meleeView?.instance?.destroy(); this._meleeView = null;
     if (this._popEsc) document.removeEventListener("keydown", this._popEsc);
     for (const u of this._unsub) { try { if (typeof u === "function") u(); } catch {} }
     this._unsub = [];
@@ -140,12 +145,23 @@ export class FactionWarInstance {
     // `my_melee_hand` view returns exactly this player's own cards.
     sub("my_melee_hand", "hands");
     sub("melee_trick", "tricks");
+    if (typeof st.onStatus === 'function') this._unsub.push(st.onStatus(() => {
+      if (!st.isLive) this.data.hands = [];
+      this.paint();
+    }));
+  }
+
+  _liveReady() {
+    const st = this.spacetime;
+    return Boolean(st?.isLive && (typeof st.isApplied !== 'function'
+      || ['melee_table', 'melee_seat', 'melee_play', 'melee_trick', 'my_melee_hand'].every(t => st.isApplied(t))));
   }
 
   /** Merge new rows and repaint. Partial = any of {zones, players, agents, tables, seats, queue, plays, hands, tricks}. */
   setData(partial) {
     Object.assign(this.data, partial || {});
     this.paint();
+    if (this._pendingBoardTable) this.selectZone(this._pendingBoardTable.zoneId, this._pendingBoardTable.opts);
     return this;
   }
 
@@ -198,7 +214,7 @@ export class FactionWarInstance {
     ]));
     this.dom.header.appendChild(h("div", { class: "aw-sub", text: "Planetary agents hold the sky · historical agents & allies tip the scales" }));
     this.dom.header.appendChild(h("div", { class: "aw-champ" }, champ ? [
-      h("span", { class: "aw-champ-k", text: "Champion" }),
+      h("span", { class: "aw-champ-k", text: "Leading faction" }),
       h("span", { class: "aw-champ-glyph", style: { color: this.PC[champ.idx] }, text: this.PG[champ.idx] }),
       h("span", { class: "aw-champ-name", text: this.PN[champ.idx] }),
     ] : [h("span", { class: "aw-dim", text: "the sky is neutral" })]));
@@ -208,30 +224,63 @@ export class FactionWarInstance {
   _renderBoard(m) {
     const host = this.dom.board;
     clear(host);
-    host.appendChild(h("div", { class: "aw-section-label", text: "Sky Board — zones of the heavens" }));
+    const activeCount = Object.keys(m.tables?.activeByZone || {}).length;
+    host.appendChild(h("div", { class: "aw-section-label" }, [
+      h("span", { text: "Sky Board — zones of the heavens" }),
+      activeCount > 0 ? h("span", { class: "aw-live-rounds-pill", text: ` · ${activeCount} LIVE ROUND${activeCount === 1 ? "" : "S"}` }) : null,
+    ]));
     const grid = h("div", { class: "aw-zone-grid" });
     const ordered = m.zones.slice().sort((a, b) => (KIND_ORDER[a.kind] - KIND_ORDER[b.kind]) || a.id - b.id);
     for (const z of ordered) {
-      const activeTable = m.tables && m.tables.byZone && m.tables.byZone[z.id];
-      grid.appendChild(this._zoneCard(z, activeTable));
+      const activeTable = (m.tables && m.tables.activeByZone && m.tables.activeByZone[z.id])
+        || (m.tables && m.tables.byZone && m.tables.byZone[z.id]);
+      grid.appendChild(this._zoneCard(z, activeTable, m));
     }
     host.appendChild(grid);
   }
 
-  _zoneCard(z, table) {
+  _zoneCard(z, table, m) {
     const owned = z.ownerIdx != null;
     const col = owned ? this.PC[z.ownerIdx] : "var(--ac-dim)";
     const isSelected = this.selectedZone === z.id;
-    const cls = "aw-zone aw-zone--" + z.kind + (z.contested ? " is-contested" : "") + (owned ? "" : " is-neutral") + (isSelected ? " is-selected" : "");
+    const isLiveRound = Boolean(table && table.state !== "Resolved");
+    const cls = "aw-zone aw-zone--" + z.kind
+      + (z.contested ? " is-contested" : "")
+      + (owned ? "" : " is-neutral")
+      + (isSelected ? " is-selected" : "")
+      + (isLiveRound ? " has-live-round" : "");
+
+    const queueRows = this.data.queue || [];
+    const isQueuedHere = Boolean(this.myIdentity && queueRows.some((q) => Number(q.zone_id) === z.id && String(q.identity) === this.myIdentity));
+    const isSeatedHere = Boolean(table && table.seats && table.seats.some((s) => s.isHuman && this.myIdentity && s.occupant === this.myIdentity));
 
     let tableBadge = null;
     if (table) {
       const c = roundClock(table, Date.now());
-      tableBadge = h("div", { class: "aw-zone-table-badge" }, [
+      const trickLabel = isLiveRound ? `Trick ${Math.min(12, table.currentTrick || 1)}/12` : "SETTLED";
+      const statusSuffix = isSeatedHere ? " · ★ SEATED" : isQueuedHere ? " · ✓ QUEUED" : "";
+      tableBadge = h("div", { class: "aw-zone-table-badge" + (isLiveRound ? " is-live" : " is-settled") }, [
         h("span", { class: "aw-table-dot" }),
-        h("span", { text: `⚔ Round ${table.roundIndex} · ${table.seats.length} Seats · ${c.phase.toUpperCase()}` }),
+        h("span", { text: `⚔ R${table.roundIndex} · ${trickLabel} · ${table.seats.length} Seats · ${c.phase.toUpperCase()}${statusSuffix}` }),
+      ]);
+    } else if (isQueuedHere) {
+      tableBadge = h("div", { class: "aw-zone-table-badge is-queued" }, [
+        h("span", { class: "aw-table-dot" }),
+        h("span", { text: "✓ QUEUED FOR NEXT DEAL" }),
       ]);
     }
+
+    const actionRow = h("div", { class: "aw-zone-actions" }, [
+      h("button", {
+        class: "aw-zone-action-btn" + (isLiveRound ? " is-live" : ""),
+        type: "button",
+        title: isLiveRound ? "Watch or play in this zone's active round" : "Start an isolated practice round in this zone",
+        onClick: (e) => {
+          e.stopPropagation();
+          this.selectZone(z.id, { autoOpenTable: true, mode: "watch", practiceOnly: !isLiveRound });
+        },
+      }, [isLiveRound ? (isSeatedHere ? "Resume live round" : "Watch live round") : "Play a practice round"]),
+    ]);
 
     return h("div", {
       class: cls, tabindex: "0", role: "button",
@@ -263,6 +312,7 @@ export class FactionWarInstance {
         h("span", { class: "aw-zone-fill", style: { width: Math.round(z.pct * 100) + "%", background: col } }),
       ]),
       h("div", { class: "aw-zone-ctrl aw-dim", text: `${z.control} / 1000` }),
+      actionRow,
     ]);
   }
 
@@ -362,11 +412,30 @@ export class FactionWarInstance {
     }, [mine ? `✦ Your faction — ${this.PN[idx]}` : `Join ${this.PN[idx]} — tip the scales`]));
   }
 
+  _zoneQueueMeta(zoneId, m) {
+    const model = m || this._model();
+    const queueRows = this.data.queue || [];
+    const zoneQueue = queueRows.filter((q) => Number(q.zone_id) === Number(zoneId));
+    const isQueued = Boolean(this.myIdentity && zoneQueue.some((q) => String(q.identity) === this.myIdentity));
+    const canAccess = this.myFaction != null ? canAccessZone(zoneId, this.myFaction, model.zoneOwners) : true;
+    const accessReason = this.myFaction != null && !canAccess
+      ? accessRefusalReason(zoneId, this.myFaction, model.zoneOwners, this.PN)
+      : "";
+    return {
+      isQueued,
+      queueCount: zoneQueue.length,
+      canAccess,
+      accessReason,
+    };
+  }
+
   _renderZoneDetail(host, m, zoneId) {
     const z = m.zones.find((zn) => zn.id === zoneId) || { id: zoneId, name: zoneName(zoneId), control: 0 };
     const owned = z.ownerIdx != null;
     const col = owned ? this.PC[z.ownerIdx] : "var(--ac-dim)";
-    const table = m.tables && m.tables.byZone && m.tables.byZone[zoneId];
+    const activeTable = m.tables && m.tables.activeByZone && m.tables.activeByZone[zoneId];
+    const table = activeTable || (m.tables && m.tables.byZone && m.tables.byZone[zoneId]);
+    const isLiveRound = Boolean(table && table.state !== "Resolved");
     const clock = table ? roundClock(table, Date.now()) : null;
 
     // Header with back button
@@ -383,9 +452,12 @@ export class FactionWarInstance {
 
     // War Table Manifest
     if (table) {
-      host.appendChild(h("div", { class: "aw-section-label", text: `War Table #${table.tableId} · Round ${table.roundIndex}` }));
+      const labelPrefix = isLiveRound
+        ? `Live War Table #${table.tableId} · Round ${table.roundIndex} · Trick ${Math.min(12, table.currentTrick || 1)}/12`
+        : `Settled Table #${table.tableId} · Round ${table.roundIndex}`;
+      host.appendChild(h("div", { class: "aw-section-label", text: labelPrefix }));
       host.appendChild(h("div", { class: "aw-table-status-bar" }, [
-        h("span", { class: `mt-clock-pill mt-clock--${clock.phase}`, text: `${clock.phase.toUpperCase()} · ${clock.secondsRemaining}s` }),
+        h("span", { class: `mt-clock-pill mt-clock--${clock.phase}`, text: clock.label }),
         h("span", { class: "aw-dim", text: `Trump: ${(table.trumpSuit || "wands").toUpperCase()}` }),
       ]));
 
@@ -398,7 +470,7 @@ export class FactionWarInstance {
             h("div", { class: "aw-seat-name", text: s.handle }),
             h("div", { class: "aw-seat-tag aw-dim", text: `${this.PN[s.faction]} · Claim ${s.claim}` }),
           ]),
-          h("div", { class: "aw-seat-score", text: `${s.score} pts (★${s.counters})` }),
+          h("div", { class: "aw-seat-score", text: `${s.score} Pentacles (★${s.counters})` }),
         ]));
       }
       host.appendChild(seatList);
@@ -407,11 +479,11 @@ export class FactionWarInstance {
       host.appendChild(h("button", {
         class: "aw-watch-btn",
         onClick: () => this.showMeleeTable(table),
-      }, ["👁 Watch Live Melee Table"]));
+      }, [isLiveRound ? "👁 Enter Live Melee Table" : "👁 Review Settled Table & Spoils"]));
     } else {
       const myF = this.myFaction != null ? this.myFaction : 0;
       const musteringContenders = pickContenders(zoneId, myF, 5);
-      host.appendChild(h("div", { class: "aw-section-label", text: `Mustering Skirmish · ${z.name}` }));
+      host.appendChild(h("div", { class: "aw-section-label", text: `Practice opponents · ${z.name}` }));
       const musterList = h("div", { class: "aw-seat-list aw-seat-list--muster" });
       for (const ag of musteringContenders) {
         const acol = this.PC[ag.faction] || "var(--ac-gold)";
@@ -421,7 +493,7 @@ export class FactionWarInstance {
             h("div", { class: "aw-seat-name", text: ag.handle }),
             h("div", { class: "aw-seat-tag aw-dim", text: `${this.PN[ag.faction]} · ${ag.title || "Historical Sage"}` }),
           ]),
-          h("div", { class: "aw-seat-score aw-dim", text: "Ready" }),
+          h("div", { class: "aw-seat-score aw-dim", text: "Catalog" }),
         ]));
       }
       host.appendChild(musterList);
@@ -430,14 +502,21 @@ export class FactionWarInstance {
     // Instant Practice Skirmish Melee button — unblocks offline and instant play
     host.appendChild(h("button", {
       class: "aw-practice-btn",
-      title: "Play a 12-trick Melee match immediately with AI champions",
+      title: "Play an isolated 12-trick round with historical agents",
       onClick: () => {
         const practiceTable = this._createPracticeTable(zoneId, m);
         if (practiceTable) {
           this.showMeleeTable(practiceTable);
         }
       },
-    }, ["⚔ Play Practice Melee (12-Trick Skirmish)"]));
+    }, ["Play a practice round"]));
+
+    if (typeof window !== "undefined" && typeof window.openAgentCourt === "function") {
+      host.appendChild(h("button", {
+        class: "aw-watch-btn aw-court-btn",
+        onClick: () => window.openAgentCourt({ zoneId }),
+      }, ["✧ Inspect Zone in 3D Agent Court"]));
+    }
 
     // Join Queue button & Access Refusal Logic
     const myF = this.myFaction;
@@ -447,11 +526,14 @@ export class FactionWarInstance {
 
     if (myF == null) {
       host.appendChild(h("div", { class: "aw-dim aw-queue-note", text: "Join a faction to queue for Zone Melees." }));
-    } else if (isSeatedHere) {
+    } else if (!this._isLive()) {
+      host.appendChild(h('p', { role: 'status', class: 'aw-dim', text: 'Reconnect to join or leave a live queue.' }));
+    } else if (isSeatedHere && table.state !== 'Resolved') {
       host.appendChild(h("div", { class: "aw-queue-badge is-seated", text: `★ You are seated for ${this.PN[myF]} this round!` }));
     } else if (isQueuedHere) {
       host.appendChild(h("button", {
         class: "aw-queue-btn is-queued",
+        disabled: this._queuePending,
         onClick: () => this._leaveQueue(),
       }, ["✓ Queued for Next Deal · Click to Leave Queue"]));
     } else {
@@ -460,11 +542,14 @@ export class FactionWarInstance {
 
       host.appendChild(h("button", {
         class: "aw-queue-btn" + (canAccess ? "" : " is-locked"),
-        disabled: !canAccess,
+        disabled: !canAccess || this._queuePending,
         title: canAccess ? "Queue for next deal" : refusalReason,
         onClick: () => canAccess && this._joinQueue(zoneId),
       }, [canAccess ? `⚔ Join Queue — Take ${this.PN[myF]} Seat at Next Deal` : `🔒 Locked — ${refusalReason}`]));
     }
+    host.appendChild(h('p', { class: 'aw-dim aw-queue-note', text: 'A queue requests your faction’s seat at the next server deal; it does not guarantee a seat or a start time. You may leave before seating.' }));
+    if (this._queuePending) host.appendChild(h('p', { role: 'status', text: 'Updating queue…' }));
+    if (this._queueError) host.appendChild(h('p', { role: 'alert', text: this._queueError }));
   }
 
   _stat(v, label) {
@@ -475,32 +560,28 @@ export class FactionWarInstance {
   }
 
   _joinQueue(zoneId) {
-    const onJoinQueue = this.hooks.onJoinQueue;
-    if (onJoinQueue) {
-      Promise.resolve(onJoinQueue(zoneId)).then(() => this.paint());
-      return;
-    }
-    const net = typeof window !== "undefined" && window.Pentacles && window.Pentacles.net;
-    if (net && typeof net.callReducer === "function") {
-      net.callReducer("join_melee_queue", [zoneId]).then(() => {
-        if (typeof window !== "undefined" && window.toast) window.toast(`Queued for Zone ${zoneId} Melee table.`, { type: "success" });
-      }).catch((err) => {
-        if (typeof window !== "undefined" && window.toast) window.toast((err && err.message) || "Queue failed", { type: "error" });
-      });
-    }
+    return this._changeQueue('onJoinQueue', 'join_melee_queue', [zoneId]);
   }
 
   _leaveQueue() {
-    const onLeaveQueue = this.hooks.onLeaveQueue;
-    if (onLeaveQueue) {
-      Promise.resolve(onLeaveQueue()).then(() => this.paint());
-      return;
-    }
-    const net = typeof window !== "undefined" && window.Pentacles && window.Pentacles.net;
-    if (net && typeof net.callReducer === "function") {
-      net.callReducer("leave_melee_queue", []).then(() => {
-        if (typeof window !== "undefined" && window.toast) window.toast("Left Melee queue.", { type: "info" });
-      });
+    return this._changeQueue('onLeaveQueue', 'leave_melee_queue', []);
+  }
+
+  async _changeQueue(hook, reducer, args) {
+    if (this._queuePending) return;
+    this._queueError = '';
+    this._queuePending = true;
+    this.paint();
+    try {
+      if (!this._isLive()) throw new Error('Reconnect before changing your live queue.');
+      if (this.hooks[hook]) await this.hooks[hook](...args);
+      else await this.spacetime.callReducer(reducer, args);
+    } catch (error) {
+      this._queueError = error?.message || 'Queue update failed. Try again.';
+      if (typeof window !== 'undefined' && window.toast) window.toast(this._queueError, { type: 'error' });
+    } finally {
+      this._queuePending = false;
+      this.paint();
     }
   }
 
@@ -643,45 +724,137 @@ export class FactionWarInstance {
     if (this.dom.detail) this._renderDetail(m);
     if (this.hooks.onSelectZone) this.hooks.onSelectZone(zoneId);
 
-    if (opts.autoOpenTable) {
-      const liveTable = m.tables?.byZone?.[zoneId] || (m.tables?.tables || []).find((t) => t.zoneId === zoneId && t.state !== "Resolved");
-      if (liveTable) {
-        this.showMeleeTable(liveTable);
+    // A board avatar names a specific live table. Keep that destination while
+    // subscriptions load; never silently replace it with a practice round.
+    if (opts.tableId != null) {
+      const table = m.tables?.tables?.find(t => String(t.tableId) === String(opts.tableId) && t.zoneId === zoneId);
+      if (table && table.seats.length) {
+        this._pendingBoardTable = null;
+        this.showMeleeTable(table);
+      } else {
+        this._pendingBoardTable = { zoneId, opts };
+        if (this.dom.detail) this.dom.detail.appendChild(h('p', { class: 'aw-dim', role: 'status', text: `Waiting for table ${opts.tableId}…` }));
+      }
+      return;
+    }
+    this._pendingBoardTable = null;
+    if (opts.practiceOnly) {
+      const practice = this._createPracticeTable(zoneId, m);
+      practice.isolatedPractice = true;
+      this.showMeleeTable(practice);
+      return;
+    }
+
+    const activeLiveTable = m.tables?.activeByZone?.[zoneId]
+      || (m.tables?.tables || []).find((t) => t.zoneId === zoneId && t.state !== "Resolved");
+    const latestTable = m.tables?.byZone?.[zoneId];
+
+    if (opts.queueForLive) {
+      const qMeta = this._zoneQueueMeta(zoneId, m);
+      if (!qMeta.isQueued && qMeta.canAccess && this.myFaction != null) {
+        this._joinQueue(zoneId);
+      }
+    }
+
+    if (opts.autoOpenTable || opts.playImmediately || opts.mode === "play" || opts.mode === "watch") {
+      const isSeatedInActive = Boolean(
+        activeLiveTable &&
+        this.myIdentity &&
+        activeLiveTable.seats?.some((s) => s.isHuman && s.occupant === this.myIdentity),
+      );
+
+      if ((opts.playImmediately || opts.mode === "play") && !isSeatedInActive) {
+        const practiceTable = this._createPracticeTable(zoneId, m);
+        if (practiceTable) {
+          this.showMeleeTable(practiceTable);
+          return;
+        }
+      }
+
+      if (activeLiveTable) {
+        this.showMeleeTable(activeLiveTable);
+      } else if (opts.preferSettled && latestTable) {
+        this.showMeleeTable(latestTable);
+      } else if (opts.mode === "watch") {
+        if (this.dom.detail) this.dom.detail.appendChild(h('p', { role: 'status', class: 'aw-dim',
+          text: this._isLive() ? 'No active live table here. Start a practice round below or queue for the next deal.' : 'Live tables are unavailable while disconnected. Practice is available below.' }));
       } else {
         const practiceTable = this._createPracticeTable(zoneId, m);
         if (practiceTable) {
           this.showMeleeTable(practiceTable);
+        } else if (latestTable) {
+          this.showMeleeTable(latestTable);
         }
       }
     }
   }
 
+  _cancelPractice() {
+    if (this._activePracticeTable) getDemoSession().cancelRound(this._activePracticeTable);
+    this._activePracticeTable = null;
+  }
+
+  /** Transfer the current deal to site navigation without cancelling its entry. */
+  releasePracticeRound() {
+    const table=this._meleeView?.instance?.table || this._activePracticeTable;
+    if(!table?.isPractice || table.practiceReadOnly)return null;
+    this._activePracticeTable=null;
+    return table;
+  }
+
   _createPracticeTable(zoneId, m) {
+    const paused=this.hooks.onTakePausedPractice?.();
+    if(paused)return paused;
+    this._practiceRoundIndex = (this._practiceRoundIndex || 0) + 1;
+    const baseSeed = Number.isInteger(this.opts.practiceSeed) ? this.opts.practiceSeed : Date.now();
+    const practiceSeed = (baseSeed + Math.imul(this._practiceRoundIndex, 104729) + zoneId) >>> 0;
     const SIGN_ELEMENT_SUIT = ["wands", "pentacles", "swords", "cups", "wands", "pentacles", "swords", "cups", "wands", "pentacles", "swords", "cups"];
     const trumpSuit = (SIGN_ELEMENT_SUIT[zoneId % 12] || "wands").toLowerCase();
-    const myF = this.myFaction != null ? this.myFaction : 0;
+    const profile = this.opts.practiceProfile;
+    const myF = profile?.faction ?? (this.myFaction != null ? this.myFaction : 0);
     const practiceIdentity = this.myIdentity || "0xplayer";
     
     // Select real historical agents from competing factions from the canonical ALCHM registry (ASOL)
     const contenders = pickContenders(zoneId, myF, 5);
     
-    const ladder = {};
-    for (let i = 0; i < 22; i++) {
-      ladder[i] = 100 - i * 4;
-    }
+    const Engine = globalThis.ArcanaTrickEngine;
+    if (!Engine?.buildArcanaLadder || !Engine?.detectMelds) throw new Error("The card engine is still loading. Please try again.");
+    // The server has no single observer: every body is up. Match its absolute
+    // arc-minute precision before deriving signs, potency, and the seat order.
+    const sourcePlanets = this.opts.practicePlanets ?? globalThis.window?.state?.planets ?? [];
+    const planets = [...new Map((Array.isArray(sourcePlanets) ? sourcePlanets : [])
+      .filter(planet => planet && Number.isInteger(Number(planet.body)) && Number(planet.body) >= 0 && Number(planet.body) < 10)
+      .map(planet => {
+        let longitude = Number.isFinite(planet.eclLon) ? planet.eclLon
+          : Number.isFinite(planet.longitudeArcMinutes) ? planet.longitudeArcMinutes / 60 : null;
+        const withinSign = planet.arcMin ?? planet.arc_minutes;
+        if (longitude === null && Number.isFinite(withinSign) && Number.isFinite(planet.sign)) {
+          longitude = planet.sign * 30 + withinSign / 60;
+        }
+        const eclLon = longitude === null ? null : ((longitude % 360) + 360) % 360;
+        const longitudeArcMinutes = eclLon === null ? null : Math.round(eclLon * 60) % 21600;
+        const sign = longitudeArcMinutes === null ? ((Math.trunc(Number(planet.sign) || 0) % 12) + 12) % 12
+          : Math.floor(longitudeArcMinutes / 1800);
+        const normalized = { body: Number(planet.body), sign, eclLon, longitudeArcMinutes,
+          up: true, retrograde: !!planet.retrograde };
+        return [normalized.body, normalized];
+      })).values()].sort((a, b) => a.body - b.body);
+    const ladder = Engine.buildArcanaLadder(planets);
+    const practiceSky = "Server-style sky frozen at deal";
 
-    const humanHand = dealHandFromCards(this.myCards, 1000 + zoneId);
+    const humanHand = dealHandFromCards(this.opts.practiceCards ?? this.myCards, practiceSeed);
 
     const seats = [
       {
         seatId: 1,
         faction: myF,
-        handle: (typeof window !== "undefined" && window.state && window.state.player && window.state.player.handle) || "You (Seeker)",
+        handle: profile?.handle || (typeof window !== "undefined" && window.state && window.state.player && window.state.player.handle) || "You (Seeker)",
+        playerAvatar: profile?.avatar ? { ...profile.avatar } : undefined,
         isHuman: true,
         isAgent: false,
         occupant: practiceIdentity,
         archetype: "Seeker",
-        tactic: "Live Seeker player",
+        tactic: "Practice player",
         score: 0,
         counters: 0,
         meldsValue: 0,
@@ -706,14 +879,28 @@ export class FactionWarInstance {
         meldsValue: 0,
         handRemaining: 12,
         hasDeal: true,
-        hand: dealHandFromCards([], 2000 + zoneId * 10 + agent.faction),
+        hand: dealHandFromCards([], (practiceSeed + Math.imul(agent.faction + 1, 65537)) >>> 0),
       }))
     ];
 
-    return {
+    const longitudes = new Map(planets.map(planet => [planet.body, planet.longitudeArcMinutes]));
+    seats.sort((a, b) => (longitudes.get(a.faction) ?? 0) - (longitudes.get(b.faction) ?? 0) || a.faction - b.faction);
+    seats.forEach((seat, index) => { seat.seatId = index + 1; });
+    const practiceSeatOrderSource = seats.some(seat => longitudes.get(seat.faction) == null)
+      ? "Missing longitudes use 0′; other seats use frozen arc-minutes. Ties use faction order."
+      : "Frozen ecliptic longitudes rounded to arc-minutes; ties use faction order.";
+
+    for (const seat of seats) {
+      seat.melds = Engine.detectMelds(seat.hand, trumpSuit, ladder);
+      seat.meldsValue = seat.melds.reduce((sum, meld) => sum + meld.value, 0);
+      seat.score = seat.meldsValue;
+    }
+
+    this._cancelPractice();
+    const table = registerDemoRound({
       tableId: 9000 + zoneId,
       zoneId,
-      roundIndex: 1,
+      roundIndex: this._practiceRoundIndex,
       trumpSuit,
       state: "Playing",
       seatCount: seats.length,
@@ -725,24 +912,42 @@ export class FactionWarInstance {
       plays: [],
       ladder,
       practiceIdentity,
+      practiceSky,
+      practicePlanets: planets,
+      practiceSeatOrderSource,
       practiceFaction: myF,
+      practiceChart: profile?.chart ? structuredClone(profile.chart) : undefined,
+      practicePacing: this.opts.practicePacing,
+      practiceChartSource: profile?.chartSource,
+      practiceChartCapturedAt: profile?.capturedAtMs,
+      practiceSeed,
+      pauseAfterTrick: true,
+      isolatedPractice: true,
       isPractice: true,
-    };
+    }, { entryUnits: profile?.chart ? this.opts.practiceEntryUnits : undefined });
+    this._activePracticeTable = table;
+    return startPracticeRound(table, Engine);
   }
 
   // ── Show Melee Table Modal ──
   showMeleeTable(table) {
+    this.dom.pop?.classList.add("is-melee");
+    if (this._activePracticeTable && this._activePracticeTable !== table) this._cancelPractice();
+    if (table.isPractice && !table.practiceReadOnly) this._activePracticeTable = table;
     const pop = this.dom.pop;
     if (!pop) return;
+    this._meleeView?.instance?.destroy(); this._meleeView = null;
     clear(pop);
-    pop.appendChild(h("button", { class: "aw-pop-close", text: "✕", "aria-label": "Close", onClick: () => this.closeAgentProfile() }));
+    pop.appendChild(h("button", { class: "aw-pop-close", text: "✕", "aria-label": "Close", onClick: () => this.opts.practiceOnly && this.hooks.onClose ? this.hooks.onClose() : this.closeAgentProfile() }));
     const wrap = h("div", { class: "aw-pop-table-wrap" });
     pop.appendChild(wrap);
     pop.hidden = false;
+    for (const panel of [this.dom.header, this.dom.body, this.dom.tray]) if (panel) panel.inert = true;
 
     const practiceId = table.isPractice ? (this.myIdentity || table.practiceIdentity || "0xplayer") : this.myIdentity;
-    const practiceF = table.isPractice ? (this.myFaction ?? table.practiceFaction ?? 0) : this.myFaction;
+    const practiceF = table.isPractice ? (table.practiceFaction ?? this.myFaction ?? 0) : this.myFaction;
     const practiceHand = table.isPractice ? (table.seats.find((s) => s.isHuman)?.hand || this.myCards) : this.myCards;
+    const qMeta = this._zoneQueueMeta(table.zoneId);
 
     const mt = MeleeTable.create({
       el: wrap,
@@ -752,9 +957,58 @@ export class FactionWarInstance {
       myFaction: practiceF,
       myIdentity: practiceId,
       myHand: practiceHand,
+      liveReady: this._liveReady(),
+      isQueued: qMeta.isQueued,
+      queueCount: qMeta.queueCount,
+      canAccess: qMeta.canAccess,
+      accessReason: qMeta.accessReason,
       fetchResult: table.isPractice ? null : (id) => this._fetchMeleeResult(id),
+      practiceStorageKey: table.isPractice ? getDemoSession().storageKey : null,
       hooks: {
-        onClose: () => this.closeAgentProfile(),
+        onExploreDemo: table.isPractice && this.hooks.onExploreDemo ? ()=>this.hooks.onExploreDemo(table) : undefined,
+        onZoneGuide: this.hooks.onZoneGuide ? ()=>this.hooks.onZoneGuide(table.zoneId) : undefined,
+        onPracticeLedgerCheck: t => getDemoSession().assertEntryActive(t),
+        onClose: () => this.opts.practiceOnly && this.hooks.onClose ? this.hooks.onClose() : this.closeAgentProfile(),
+        onToggleQueue: (zid, currentlyQueued) => {
+          if (currentlyQueued) this._leaveQueue();
+          else this._joinQueue(zid);
+        },
+        onFollowNextRound: (previous) => {
+          const next = this._model()?.tables?.byZone?.[Number(previous.zoneId)];
+          if (next && String(next.tableId) !== String(previous.tableId) && next.state !== 'Resolved') this.showMeleeTable(next);
+          else if (typeof window !== 'undefined' && typeof window.toast === 'function') window.toast('No newer live round is available in this zone yet.', { type: 'info' });
+        },
+        onPlayNow: (zid) => {
+          const pt = this._createPracticeTable(zid, this._model());
+          if (pt) { pt.isolatedPractice = table.isolatedPractice; this.showMeleeTable(pt); }
+        },
+        onPracticeAgentStep: (t, view, expected) => {
+          const outcome = advancePracticeAgent(t, globalThis.ArcanaTrickEngine, expected);
+          if (outcome) this._handlePracticeOutcome(t, outcome, view);
+        },
+        onContinuePractice: (t, view) => {
+          const engine = globalThis.ArcanaTrickEngine;
+          if (continuePracticeRound(t, engine)) view.setData({ table: t, seats: t.seats, plays: t.plays,
+            myHand: t.seats.find(seat => seat.isHuman)?.hand.filter(card => !card.played) || [] });
+        },
+        onRetryPractice: (t) => {
+          this._cancelPractice();
+          this.showMeleeTable(startPracticeRound(retryDemoRound(t), globalThis.ArcanaTrickEngine));
+        },
+        onNewPractice: (t) => this.showMeleeTable(this._createPracticeTable(t.zoneId, this._model())),
+        onReviewPractice: (record) => {
+          const recording = structuredClone(record.recording);
+          recording.practiceReadOnly = true; recording.isolatedPractice = true;
+          recording.demoSession = getDemoSession().snapshot();
+          this.showMeleeTable(recording);
+        },
+        onOpenCourt: (zid) => {
+          if(this.hooks.onBrowseCourt){this.hooks.onBrowseCourt(zid);return;}
+          this.closeAgentProfile();
+          if (typeof window !== "undefined" && typeof window.openAgentCourt === "function") {
+            window.openAgentCourt({ zoneId: zid });
+          }
+        },
         onFastForward: (t, mtInstance) => {
           if (this.hooks.onFastForward) {
             this.hooks.onFastForward(t, mtInstance);
@@ -768,24 +1022,16 @@ export class FactionWarInstance {
             window.toast("Fast-forwarding Melee table...", { type: "info" });
           }
         },
-        onPlayCard: (tableId, cardId) => {
+        onPlayCard: (tableId, cardId, trickNumber) => {
           if (this.hooks.onPlayCard) {
-            this.hooks.onPlayCard(tableId, cardId);
-            return;
+            return this.hooks.onPlayCard(tableId, cardId, trickNumber);
           }
           if (table.isPractice) {
             this._handlePracticeCardPlay(table, cardId, mt);
             return;
           }
-          const net = typeof window !== "undefined" && window.Pentacles && window.Pentacles.net;
-          if (!net || typeof net.callReducer !== "function") return;
-          const live = this._model().tables.byId[tableId] || table;
-          const trickNumber = Math.min(12, Math.max(1, live.currentTrick || 1));
-          net.callReducer("play_melee_card", [tableId, cardId, trickNumber]).then(() => {
-            if (typeof window !== "undefined" && window.toast) window.toast("Card played into trick.", { type: "success" });
-          }).catch((err) => {
-            if (typeof window !== "undefined" && window.toast) window.toast((err && err.message) || "Play failed", { type: "error" });
-          });
+          if (!this._liveReady()) throw new Error('Reconnect before playing a card.');
+          return this.spacetime.callReducer("play_melee_card", [tableId, cardId, trickNumber]);
         },
       },
     });
@@ -803,8 +1049,15 @@ export class FactionWarInstance {
     if (!Number.isSafeInteger(id) || id <= 0) return null;
     // Offline is a failed read, not a missing row: reopening Spoils retries.
     if (!st || !st.isLive || typeof st.query !== "function") throw new Error("SpacetimeDB offline");
-    const rows = await st.query(`SELECT * FROM melee_result WHERE table_id = ${id}`);
-    return (Array.isArray(rows) && rows[0]) || null;
+    const [rows, rewards] = await Promise.all([
+      st.query(`SELECT * FROM melee_result WHERE table_id = ${id}`),
+      st.query(`SELECT * FROM melee_reward WHERE table_id = ${id}`).catch(() => []),
+    ]);
+    const row = (Array.isArray(rows) && rows[0]) || null;
+    if (row && rewards[0]?.reward_json) {
+      try { row.reward = JSON.parse(rewards[0].reward_json); } catch { /* Older or unreadable detail: keep the confirmed total. */ }
+    }
+    return row;
   }
 
   /** Connected to the live module (practice must then leave the war alone). */
@@ -815,109 +1068,18 @@ export class FactionWarInstance {
 
   _handlePracticeCardPlay(table, cardId, mt, opts = {}) {
     const Engine = (typeof globalThis !== "undefined" && globalThis.ArcanaTrickEngine) || (typeof window !== "undefined" && window.ArcanaTrickEngine) || null;
-    const humanSeat = table.seats.find((s) => s.isHuman) || table.seats[0];
-    const unspentHuman = (humanSeat.hand || []).filter((c) => !c.played);
-    const playedCard = unspentHuman.find((c) => Number(c.card_id) === Number(cardId)) || unspentHuman[0];
-    if (!playedCard) return;
-
-    // Check legality if Engine exists
-    const pot = table.trickPlays || [];
-    const currentTrickPlays = pot.map((p) => ({
-      player: p.seatId,
-      card: { card_id: p.cardId, suit: p.suit, rank: p.rank, is_major: p.isMajor },
-    }));
-    const ledSuit = currentTrickPlays.length && !currentTrickPlays[0].card.is_major ? currentTrickPlays[0].card.suit : null;
-
-    if (Engine && typeof Engine.getLegalMoves === "function") {
-      try {
-        const legalMoves = Engine.getLegalMoves(unspentHuman, ledSuit, table.trumpSuit, currentTrickPlays, table.ladder);
-        const isLegal = legalMoves.some((m) => m.legal && Number(m.card.card_id) === Number(playedCard.card_id));
-        if (!isLegal && legalMoves.some((m) => m.legal)) {
-          if (!opts.silent && typeof window !== "undefined" && window.toast) {
-            window.toast("That play is not legal under Arcana trick rules.", { type: "warn" });
-          }
-          return;
-        }
-      } catch {}
+    let outcome;
+    try { outcome = playPracticeCard(table, cardId, Engine); }
+    catch (error) {
+      if (!opts.silent && typeof window !== "undefined" && window.toast) window.toast(error.message, { type: "warn" });
+      return;
     }
+    if (outcome) this._handlePracticeOutcome(table, outcome, mt, opts);
+  }
 
-    playedCard.played = true;
-    humanSeat.handRemaining = (humanSeat.hand || []).filter((c) => !c.played).length;
-
-    const playId = Date.now();
-    const humanPlay = {
-      playId,
-      tableId: table.tableId,
-      seatId: humanSeat.seatId,
-      trickNumber: table.currentTrick || 1,
-      cardId: playedCard.card_id,
-      suit: (playedCard.suit || "wands").toLowerCase(),
-      rank: playedCard.rank !== undefined ? playedCard.rank : 14,
-      isMajor: !!playedCard.is_major,
-    };
-
-    table.plays = table.plays || [];
-    table.plays.push(humanPlay);
-    const trickList = [{ player: humanSeat.faction, card: playedCard }];
-
-    // Simulate AI opponents answering the trick in seat order
-    const aiSeats = table.seats.filter((s) => !s.isHuman);
-    aiSeats.forEach((aiSeat, i) => {
-      const unspentAI = (aiSeat.hand || []).filter((c) => !c.played);
-      let aiCard = null;
-      if (Engine && typeof Engine.archetypeMovePicker === "function") {
-        aiCard = Engine.archetypeMovePicker(aiSeat.faction, unspentAI, ledSuit || humanPlay.suit, trickList, table.ladder, table.currentTrick);
-      }
-      if (!aiCard && unspentAI.length) {
-        aiCard = unspentAI[0];
-      }
-      if (aiCard) {
-        aiCard.played = true;
-        aiSeat.handRemaining = (aiSeat.hand || []).filter((c) => !c.played).length;
-        const aiPlay = {
-          playId: playId + i + 1,
-          tableId: table.tableId,
-          seatId: aiSeat.seatId,
-          trickNumber: table.currentTrick || 1,
-          cardId: aiCard.card_id,
-          suit: (aiCard.suit || "wands").toLowerCase(),
-          rank: aiCard.rank !== undefined ? aiCard.rank : 10,
-          isMajor: !!aiCard.is_major,
-        };
-        table.plays.push(aiPlay);
-        trickList.push({ player: aiSeat.faction, card: aiCard });
-      }
-    });
-
-    // Evaluate trick outcome using ArcanaTrickEngine
-    let winnerFaction = humanSeat.faction;
-    let harvestedCounters = 0;
-    if (Engine && typeof Engine.evaluateTrick === "function") {
-      try {
-        const evalRes = Engine.evaluateTrick(trickList, table.trumpSuit, table.ladder, table.currentTrick);
-        winnerFaction = evalRes.winner !== undefined ? evalRes.winner : humanSeat.faction;
-        harvestedCounters = evalRes.counters || 0;
-      } catch {
-        harvestedCounters = 10;
-      }
-    } else {
-      harvestedCounters = 10;
-    }
-
-    const winningSeat = table.seats.find((s) => s.faction === winnerFaction) || humanSeat;
-    winningSeat.tricksWon = (winningSeat.tricksWon || 0) + 1;
-    winningSeat.counters = (winningSeat.counters || 0) + harvestedCounters;
-    winningSeat.score = (winningSeat.score || 0) + (harvestedCounters > 0 ? harvestedCounters : 10);
-
-    if (!opts.silent && typeof window !== "undefined" && window.toast) {
-      window.toast(`Played ${playedCard.title || playedCard.rank} · ${winningSeat.handle} took trick ${table.currentTrick} (+${harvestedCounters} counters)`, { type: "success" });
-    }
-
-    table.currentTrick = Math.min(12, (table.currentTrick || 1) + 1);
-    table.turnSeat = winningSeat.seatId;
-    table.trickPlays = [];
-
-    const isFinished = (humanSeat.handRemaining === 0) || (table.currentTrick >= 12 && table.seats.every((s) => (s.hand || []).every((c) => c.played)));
+  _handlePracticeOutcome(table, outcome, mt, opts = {}) {
+    const humanSeat = table.seats.find(s => s.isHuman) || table.seats[0];
+    const isFinished = table.state === "Resolved";
     if (isFinished) {
       table.state = "Resolved";
       let overallWinner = table.seats[0];
@@ -927,89 +1089,14 @@ export class FactionWarInstance {
         }
       }
 
-      const zoneId = table.zoneId;
-      const winnerFaction = overallWinner.faction;
-      const controlShift = Math.max(120, Math.min(300, (overallWinner.score || 50) * 3));
-      let capturedZone = false;
-      // A practice skirmish never touches the live war. While connected, the
-      // zone rows and the leaderboard are chain state, so it moves no control
-      // and records no round; offline it plays into the local simulation.
-      const live = this._isLive();
-
-      if (!live && typeof window !== "undefined" && window.state) {
-        if (Array.isArray(window.state.map) && window.state.map[zoneId]) {
-          const zone = window.state.map[zoneId];
-          if (zone.owner === winnerFaction) {
-            zone.control = Math.min(1000, zone.control + controlShift);
-          } else {
-            zone.control -= controlShift;
-            if (zone.control <= 0) {
-              zone.owner = winnerFaction;
-              zone.control = Math.min(1000, Math.abs(zone.control) + 150);
-              capturedZone = true;
-            }
-          }
-          if (zone.control >= 250 && zone.owner !== winnerFaction) {
-            zone.owner = winnerFaction;
-            capturedZone = true;
-          }
-        }
-
-        if (typeof window.state.recordRoundResult === "function") {
-          window.state.recordRoundResult({
-            roundId: table.roundIndex || table.tableId || 1,
-            zoneId,
-            zoneName: `Zone ${zoneId}`,
-            winnerFaction,
-            winnerName: overallWinner.handle || `Faction ${winnerFaction}`,
-            winningScore: overallWinner.score || 0,
-            seats: table.seats.map(s => ({
-              seatId: s.seatId,
-              name: s.handle,
-              faction: s.faction,
-              score: s.score || 0,
-              counters: s.counters || 0,
-              meldsValue: s.meldsValue || 0,
-              tricksWon: s.tricksWon || 0,
-              isHuman: !!s.isHuman
-            })),
-            controlDelta: controlShift,
-            capturedZone
-          });
-        } else if (typeof window.state.recalculateLeaderboard === "function") {
-          window.state.recalculateLeaderboard();
-        }
-
-        if (Array.isArray(this.data.zones)) {
-          const zRow = this.data.zones.find((z) => Number(z.zone_id ?? z.id) === zoneId);
-          if (zRow) {
-            const curControl = Number(zRow.control) || 0;
-            if (zRow.owner === winnerFaction) {
-              zRow.control = Math.min(1000, curControl + controlShift);
-            } else {
-              if (curControl <= controlShift) {
-                zRow.owner = winnerFaction;
-                zRow.control = Math.min(1000, controlShift - curControl + 150);
-                capturedZone = true;
-              } else {
-                zRow.control = curControl - controlShift;
-              }
-            }
-            this.paint();
-          }
-        }
-
-        if (typeof window.renderLeaderboard === "function") window.renderLeaderboard();
-        if (typeof window.renderZonesList === "function") window.renderZonesList();
+      table.practiceOutcome = { winnerFaction: overallWinner.faction, controlShift: 0, capturedZone: false, recorded: false };
+      try { completeDemoRound(table, calculatePracticeReward(table)); }
+      catch (error) {
+        mt._suspendPractice(error);
+        return;
       }
-      table.practiceOutcome = { winnerFaction, controlShift: live ? 0 : controlShift, capturedZone, recorded: !live };
-
       if (!opts.silent && typeof window !== "undefined" && window.toast) {
-        const title = overallWinner.isHuman ? "Victory!" : `${overallWinner.handle} Won!`;
-        const effect = live
-          ? "Practice results don't move the live war."
-          : `Zone ${zoneId} control shifted +${controlShift} to ${this.PN[winnerFaction]}.`;
-        window.toast(`12-Trick Melee Complete! ${overallWinner.handle} won with ${overallWinner.score} pts. ${effect}`, { type: "success", title });
+        window.toast(`12-trick demo complete. ${overallWinner.handle} won with ${overallWinner.score} Pentacles. Review the result and four-resource demo reward in Spoils.`, { type: "success" });
       }
     }
 
@@ -1019,12 +1106,12 @@ export class FactionWarInstance {
       plays: table.plays,
       myHand: (humanSeat.hand || []).filter((c) => !c.played),
       myIdentity: table.isPractice ? (this.myIdentity || table.practiceIdentity || "0xplayer") : this.myIdentity,
-      myFaction: table.isPractice ? (this.myFaction ?? table.practiceFaction ?? 0) : this.myFaction,
+      myFaction: table.isPractice ? (table.practiceFaction ?? this.myFaction ?? 0) : this.myFaction,
     });
   }
 
   _handlePracticeFastForward(table, mt) {
-    if (!table) return;
+    if (!table || table.practiceReadOnly || table.practiceSuspended) return;
     const Engine = (typeof globalThis !== "undefined" && globalThis.ArcanaTrickEngine) || (typeof window !== "undefined" && window.ArcanaTrickEngine) || null;
     if (!Engine) {
       if (typeof window !== "undefined" && window.toast) window.toast("Arcana engine not available", { type: "warn" });
@@ -1038,12 +1125,7 @@ export class FactionWarInstance {
     }
 
     const humanSeat = table.seats.find((s) => s.isHuman) || table.seats[0];
-    const unspentInitial = (humanSeat.hand || []).filter((c) => !c.played);
-
-    if (table.state === "Resolved" || !unspentInitial.length) {
-      if (typeof window !== "undefined" && window.toast) window.toast("Melee match already resolved.", { type: "info" });
-      return;
-    }
+    if (table.state === "Resolved") return;
 
     mt.isFastForwarding = true;
     mt.paint();
@@ -1053,24 +1135,19 @@ export class FactionWarInstance {
 
     const stepTrick = () => {
       if (!mt.isFastForwarding) return;
-      const unspent = (humanSeat.hand || []).filter((c) => !c.played);
-
-      if (!unspent.length || table.state === "Resolved") {
-        table.state = "Resolved";
-        mt.stopFastForward();
-        mt.setData({
-          table,
-          seats: table.seats,
-          plays: table.plays,
-          myHand: [],
-          myIdentity: table.isPractice ? (this.myIdentity || table.practiceIdentity || "0xplayer") : this.myIdentity,
-          myFaction: table.isPractice ? (this.myFaction ?? table.practiceFaction ?? 0) : this.myFaction,
-        });
-        if (typeof window !== "undefined" && window.toast) {
-          window.toast(`Melee Complete! Final score: ${humanSeat.score} pts`, { type: "success", title: "Match Resolved" });
-        }
+      if (typeof mt._checkPracticeLedger==='function' && !mt._checkPracticeLedger()) { mt.stopFastForward(); return; }
+      if (table.reviewPending && table.state !== "Resolved") continuePracticeRound(table, Engine);
+      if (table.state === "Resolved") { mt.stopFastForward(); return; }
+      const turn = table.seats.find(seat => String(seat.seatId) === String(table.turnSeat));
+      if (table.practicePacing === 'watch' && turn && !turn.isHuman) {
+        const outcome = advancePracticeAgent(table, Engine);
+        if (outcome) this._handlePracticeOutcome(table, outcome, mt, {silent:true});
+        if (table.state === 'Resolved') mt.stopFastForward();
+        else mt._ffTimer = setTimeout(stepTrick, 160);
         return;
       }
+      const unspent = (humanSeat.hand || []).filter(c => !c.played);
+      if (!unspent.length) { mt.stopFastForward(); return; }
 
       // Pick legal card for human
       const pot = table.trickPlays || [];
@@ -1092,24 +1169,8 @@ export class FactionWarInstance {
 
       this._handlePracticeCardPlay(table, cardToPlay.card_id, mt, { silent: true });
 
-      const remaining = (humanSeat.hand || []).filter((c) => !c.played).length;
-      if (remaining === 0 || table.state === "Resolved") {
-        table.state = "Resolved";
-        mt.stopFastForward();
-        mt.setData({
-          table,
-          seats: table.seats,
-          plays: table.plays,
-          myHand: [],
-          myIdentity: table.isPractice ? (this.myIdentity || table.practiceIdentity || "0xplayer") : this.myIdentity,
-          myFaction: table.isPractice ? (this.myFaction ?? table.practiceFaction ?? 0) : this.myFaction,
-        });
-        if (typeof window !== "undefined" && window.toast) {
-          window.toast(`Melee Complete! Final score: ${humanSeat.score} pts`, { type: "success", title: "Match Resolved" });
-        }
-      } else {
-        mt._ffTimer = setTimeout(stepTrick, 220);
-      }
+      if (table.state === "Resolved") mt.stopFastForward();
+      else mt._ffTimer = setTimeout(stepTrick, 160);
     };
 
     stepTrick();
@@ -1124,19 +1185,36 @@ export class FactionWarInstance {
       this._meleeView = null;
       return;
     }
-    const live = (model && model.tables && model.tables.byId[view.tableId]) || (view.instance.table?.isPractice ? view.instance.table : null);
+    const live = view.instance.table?.isPractice ? view.instance.table
+      : model?.tables?.byId[view.tableId] ?? (view.instance.table?.state === 'Resolved' ? view.instance.table : null);
     if (!live) return;
+
+    const zoneId = Number(live.zoneId || 0);
+    const activeInZone = model?.tables?.activeByZone?.[zoneId];
+    const nextRound = !live.isPractice && activeInZone && String(activeInZone.tableId) !== String(view.tableId)
+      ? { tableId: activeInZone.tableId, roundIndex: activeInZone.roundIndex,
+        isSeated: !!(this.myIdentity && activeInZone.seats?.some(s => s.isHuman && s.occupant === this.myIdentity)) }
+      : null;
+
+    const qMeta = this._zoneQueueMeta(zoneId, model);
     view.instance.setData({
       table: live,
       seats: live.seats,
       plays: live.plays,
-      myFaction: live.isPractice ? (this.myFaction ?? live.practiceFaction ?? 0) : this.myFaction,
+      myFaction: live.isPractice ? (live.practiceFaction ?? this.myFaction ?? 0) : this.myFaction,
       myIdentity: live.isPractice ? (this.myIdentity || live.practiceIdentity || "0xplayer") : this.myIdentity,
+      isQueued: qMeta.isQueued,
+      queueCount: qMeta.queueCount,
+      canAccess: qMeta.canAccess,
+      accessReason: qMeta.accessReason,
+      liveReady: this._liveReady(),
+      nextRound,
     });
   }
 
   // ── Agent Dossier & Planetary Pentacles ──
   showAgentProfile(a, agentMap) {
+    this.dom.pop?.classList.remove("is-melee");
     let chart = (agentMap && agentMap[a.identity]) || null;
     const hist = a.historicalAgent || getAgentByHandle(a.handle) || getAgentByKey(a.key);
     if (!chart && hist) {
@@ -1218,7 +1296,14 @@ export class FactionWarInstance {
     pop.hidden = false;
     pop.scrollTop = 0;
   }
-  closeAgentProfile() { const p = this.dom.pop; if (p) { p.hidden = true; clear(p); } }
+  closeAgentProfile() {
+    this.dom.pop?.classList.remove("is-melee");
+    this._cancelPractice();
+    this._pendingBoardTable = null;
+    this._meleeView?.instance?.destroy(); this._meleeView = null;
+    const p = this.dom.pop; if (p) { p.hidden = true; clear(p); }
+    for (const panel of [this.dom.header, this.dom.body, this.dom.tray]) if (panel) panel.inert = false;
+  }
 
   _analyticsSection(analytics) {
     const wrap = h("div", { class: "aw-analytics-grid" });

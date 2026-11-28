@@ -1,4 +1,4 @@
-import { describe, it, expect, mock } from 'bun:test';
+import { afterEach, beforeEach, describe, it, expect, mock } from 'bun:test';
 import {
   spacetimedbBridge,
   normalizeOwnerFaction,
@@ -11,6 +11,11 @@ import { FIXTURE_AGENTS } from '../src/lib/agents/rating-contract';
 import { liveWalletSync } from '../src/lib/agents/live-wallet-sync';
 
 describe('SpacetimeDB Client Bridge & Rust Server Reducer Alignment', () => {
+  // Settlements intentionally persist authoritative state for newly mounted
+  // avatars. Each test must start and finish with its own wallet baseline.
+  beforeEach(() => liveWalletSync.clearCache());
+  afterEach(() => liveWalletSync.clearCache());
+
   it('uses the new row in SDK update callbacks and removes listeners on disconnect', () => {
     const updates = new Set<Function>();
     const bridge = new SpacetimeDBBridge();
@@ -124,6 +129,53 @@ describe('SpacetimeDB Client Bridge & Rust Server Reducer Alignment', () => {
     expect(chartListener).toHaveBeenLastCalledWith(chart);
     expect(tableListener).toHaveBeenLastCalledWith(table);
     bridge.disconnect();
+  });
+
+  it('retains fresh combat beats until their table snapshot arrives', async () => {
+    const listeners = new Map<string, (rows: any[]) => void>();
+    const bridge = new SpacetimeDBBridge();
+    const arena = new PentacleArena3D();
+    let finishStrike!: () => void;
+    const strike = mock(() => new Promise<void>(resolve => { finishStrike = resolve; }));
+    const outcome = mock(() => Promise.resolve());
+    arena.animateZoneContest = strike;
+    arena.animateTrickOutcome = outcome;
+    bridge.attachArena(arena);
+    bridge.connect({ subscribe: (table: string, callback: (rows: any[]) => void) => {
+      listeners.set(table, callback);
+      callback([]);
+      return () => listeners.delete(table);
+    } });
+    try {
+      listeners.get('agent_chart')!([
+        { identity: 'newton-id', handle: 'Isaac Newton' },
+        { identity: 'emily-id', handle: 'Emily Dickinson' },
+      ]);
+      listeners.get('melee_seat')!([
+        { seat_id: 1n, table_id: 20n, occupant: 'newton-id', faction: 6, is_human: false },
+        { seat_id: 2n, table_id: 20n, occupant: 'emily-id', faction: 3, is_human: false },
+      ]);
+      const plays = [{ play_id: 21n, table_id: 20n, seat_id: 2n, trick_number: 0 }];
+      const tricks = [{ trick_id: 22n, table_id: 20n, winner_seat: 1n, trick_number: 0 }];
+      listeners.get('melee_play')!(plays);
+      listeners.get('melee_trick')!(tricks);
+      expect(strike).toHaveBeenCalledTimes(0);
+      expect(outcome).toHaveBeenCalledTimes(0);
+      listeners.get('melee_table')!([{ table_id: 20n, zone_id: 0, state: 'Seated', round_index: 1n }]);
+      expect(strike).toHaveBeenCalledTimes(1);
+      expect(strike).toHaveBeenLastCalledWith(0, 'emily-dickinson', 'isaac-newton');
+      finishStrike();
+      await Promise.resolve();
+      expect(outcome).toHaveBeenCalledTimes(1);
+      expect(outcome).toHaveBeenLastCalledWith(0, 'isaac-newton', 'emily-dickinson');
+      listeners.get('melee_play')!(plays);
+      listeners.get('melee_trick')!(tricks);
+      expect(strike).toHaveBeenCalledTimes(1);
+      expect(outcome).toHaveBeenCalledTimes(1);
+    } finally {
+      bridge.disconnect();
+      arena.destroy();
+    }
   });
   describe('Client-Side Bridge & Offline Fallback', () => {
     it('operates safely in offline mock mode without active connection', () => {

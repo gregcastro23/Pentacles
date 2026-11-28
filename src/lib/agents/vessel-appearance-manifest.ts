@@ -3,6 +3,10 @@ import { HISTORICAL_PORTRAITS } from './historical-portraits';
 
 export type VesselEra = 'ancient' | 'renaissance' | 'enlightenment' | 'romantic' | 'modern' | 'astral';
 export type VesselCrownStyle =
+  | 'seeker-short'
+  | 'seeker-long'
+  | 'seeker-bun'
+  | 'seeker-shaved'
   | 'newton-curls'
   | 'da-vinci-beret-beard'
   | 'dickinson-parted-bun'
@@ -146,6 +150,8 @@ export interface VesselAppearanceProfile {
   };
   garmentSilhouette: { mantleStyle: VesselMantleStyle; collarStyle: VesselCollarStyle };
   lowerBodyStyle?: VesselLowerBodyStyle;
+  /** Optional local vessel proportions; the resonance ring retains its board size. */
+  bodyProportions?: { height: number; build: number };
   signatureRelic: VesselSignatureRelic;
   modularTraits?: VesselModularTraits;
   paletteOverrides: {
@@ -153,6 +159,7 @@ export interface VesselAppearanceProfile {
     secondaryTrimHex: string;
     hairOrCrownHex: string;
     skinOrMaterialToneHex: string;
+    eyeHex?: string;
   };
   portraitSvgDataUri?: string;
   portraitUrl?: string;
@@ -397,6 +404,10 @@ export function createVesselPortraitSvg(profile: VesselAppearanceProfile): strin
   const style = profile.headSilhouette.crownStyle;
 
   const silhouette: Record<VesselCrownStyle, string> = {
+    'seeker-short': `<path d="M32 35Q30 17 51 17Q72 17 70 35L62 28L51 25L40 28Z" fill="${hair}"/>`,
+    'seeker-long': `<path d="M30 64L31 31Q31 16 51 16Q71 16 71 31L72 64L63 63L63 35L51 25L39 35L39 63Z" fill="${hair}"/>`,
+    'seeker-bun': `<circle cx="70" cy="30" r="10" fill="${hair}"/><path d="M32 35Q30 17 51 17Q72 17 70 35L62 28L51 25L40 28Z" fill="${hair}"/>`,
+    'seeker-shaved': '',
     'newton-curls': `<path d="M37 51Q28 40 33 27Q38 13 51 18Q66 11 72 28L75 59L65 66L62 36L43 34L43 66L31 60Z" fill="${hair}"/>${[32, 39, 46, 53, 60].map((y, i) => `<circle cx="${34 - (i % 2)}" cy="${y}" r="6" fill="${hair}"/><circle cx="70" cy="${y}" r="6" fill="${hair}"/>`).join('')}`,
     'da-vinci-beret-beard': `<path d="M32 32Q27 15 49 13Q68 10 76 25L69 34Z" fill="${cloth}"/><path d="M34 31L70 29" stroke="${trim}" stroke-width="4"/><path d="M38 47Q50 59 65 46L62 67L51 79L40 65Z" fill="${hair}"/><path d="M40 52L45 67M49 56L51 72M58 53L57 66" stroke="${trim}" stroke-width="1"/>`,
     'dickinson-parted-bun': `<circle cx="70" cy="40" r="11" fill="${hair}"/><path d="M33 40Q28 18 49 18Q69 17 68 41L60 35L51 24L40 37Z" fill="${hair}"/><path d="M50 20L50 31" stroke="${skin}" stroke-width="2"/>`,

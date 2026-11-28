@@ -1,3 +1,4 @@
+import { zoneName } from '../shared/zone-name.js'
 // ============================================================
 // Pentacles — live faction standings, from chain rows only
 // ============================================================
@@ -42,10 +43,6 @@ export function kindName(v) {
   return String(s || '').toLowerCase()
 }
 
-function zoneLabel(kind, id) {
-  return kind === 'house' ? `House ${id}` : kind === 'spire' ? `Spire ${id}` : 'Crown Zenith'
-}
-
 /** `war_state.current_decan` (Option<u8>) as 0..35, or null. */
 export function warDecan(warState) {
   const row = Array.isArray(warState) ? warState[0] : warState
@@ -76,7 +73,7 @@ export function liveStandings({ zones = null, stars = null, standings = null, wa
     const kind = kindName(z.kind)
     const control = Number(z.control) || 0
     board[o].zonePoints += (ZONE_WEIGHT[kind] || ZONE_WEIGHT.house) + Math.max(0, Math.floor(control / 10))
-    board[o].zonesHeld.push({ zoneId: Number(z.zone_id), name: zoneLabel(kind, Number(z.zone_id)), control })
+    board[o].zonesHeld.push({ zoneId: Number(z.zone_id), name: zoneName(z.zone_id), control })
   }
   for (const s of stars || []) {
     const h = planetIndex(s.held_by)

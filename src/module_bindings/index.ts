@@ -153,7 +153,10 @@ import MeleeCareerRow from "./melee_career_table";
 import MeleeHandRow from "./melee_hand_table";
 import MeleePlayRow from "./melee_play_table";
 import MeleeQueueRow from "./melee_queue_table";
+import MeleeReplayRow from "./melee_replay_table";
+import MeleeReplayIndexRow from "./melee_replay_index_table";
 import MeleeResultRow from "./melee_result_table";
+import MeleeRewardRow from "./melee_reward_table";
 import MeleeSeatRow from "./melee_seat_table";
 import MeleeTableRow from "./melee_table_table";
 import MeleeTrickRow from "./melee_trick_table";
@@ -691,6 +694,31 @@ const tablesSchema = __schema({
       { name: 'melee_queue_identity_key', constraint: 'unique', columns: ['identity'] },
     ],
   }, MeleeQueueRow),
+  meleeReplay: __table({
+    name: 'melee_replay',
+    indexes: [
+      { accessor: 'resolved_at', name: 'melee_replay_resolved_at_idx_btree', algorithm: 'btree', columns: [
+        'resolvedAt',
+      ] },
+      { accessor: 'table_id', name: 'melee_replay_table_id_idx_btree', algorithm: 'btree', columns: [
+        'tableId',
+      ] },
+    ],
+    constraints: [
+      { name: 'melee_replay_table_id_key', constraint: 'unique', columns: ['tableId'] },
+    ],
+  }, MeleeReplayRow),
+  meleeReplayIndex: __table({
+    name: 'melee_replay_index',
+    indexes: [
+      { accessor: 'zone_id', name: 'melee_replay_index_zone_id_idx_btree', algorithm: 'btree', columns: [
+        'zoneId',
+      ] },
+    ],
+    constraints: [
+      { name: 'melee_replay_index_zone_id_key', constraint: 'unique', columns: ['zoneId'] },
+    ],
+  }, MeleeReplayIndexRow),
   meleeResult: __table({
     name: 'melee_result',
     indexes: [
@@ -709,6 +737,20 @@ const tablesSchema = __schema({
       { name: 'melee_result_table_id_key', constraint: 'unique', columns: ['tableId'] },
     ],
   }, MeleeResultRow),
+  meleeReward: __table({
+    name: 'melee_reward',
+    indexes: [
+      { accessor: 'resolved_at', name: 'melee_reward_resolved_at_idx_btree', algorithm: 'btree', columns: [
+        'resolvedAt',
+      ] },
+      { accessor: 'table_id', name: 'melee_reward_table_id_idx_btree', algorithm: 'btree', columns: [
+        'tableId',
+      ] },
+    ],
+    constraints: [
+      { name: 'melee_reward_table_id_key', constraint: 'unique', columns: ['tableId'] },
+    ],
+  }, MeleeRewardRow),
   meleeSeat: __table({
     name: 'melee_seat',
     indexes: [
@@ -1466,8 +1508,14 @@ type __SchemaWithTableAccessorAliases = Omit<typeof tablesSchema.schemaType, "ta
     readonly "melee_play": Omit<typeof tablesSchema.schemaType.tables["meleePlay"], "accessorName"> & { readonly accessorName: "melee_play" };
     /** @deprecated Use `meleeQueue` instead. This alias will be removed in the next major version. */
     readonly "melee_queue": Omit<typeof tablesSchema.schemaType.tables["meleeQueue"], "accessorName"> & { readonly accessorName: "melee_queue" };
+    /** @deprecated Use `meleeReplay` instead. This alias will be removed in the next major version. */
+    readonly "melee_replay": Omit<typeof tablesSchema.schemaType.tables["meleeReplay"], "accessorName"> & { readonly accessorName: "melee_replay" };
+    /** @deprecated Use `meleeReplayIndex` instead. This alias will be removed in the next major version. */
+    readonly "melee_replay_index": Omit<typeof tablesSchema.schemaType.tables["meleeReplayIndex"], "accessorName"> & { readonly accessorName: "melee_replay_index" };
     /** @deprecated Use `meleeResult` instead. This alias will be removed in the next major version. */
     readonly "melee_result": Omit<typeof tablesSchema.schemaType.tables["meleeResult"], "accessorName"> & { readonly accessorName: "melee_result" };
+    /** @deprecated Use `meleeReward` instead. This alias will be removed in the next major version. */
+    readonly "melee_reward": Omit<typeof tablesSchema.schemaType.tables["meleeReward"], "accessorName"> & { readonly accessorName: "melee_reward" };
     /** @deprecated Use `meleeSeat` instead. This alias will be removed in the next major version. */
     readonly "melee_seat": Omit<typeof tablesSchema.schemaType.tables["meleeSeat"], "accessorName"> & { readonly accessorName: "melee_seat" };
     /** @deprecated Use `meleeTable` instead. This alias will be removed in the next major version. */
@@ -1612,7 +1660,10 @@ const tableAccessorAliases = {
   "melee_hand": "meleeHand",
   "melee_play": "meleePlay",
   "melee_queue": "meleeQueue",
+  "melee_replay": "meleeReplay",
+  "melee_replay_index": "meleeReplayIndex",
   "melee_result": "meleeResult",
+  "melee_reward": "meleeReward",
   "melee_seat": "meleeSeat",
   "melee_table": "meleeTable",
   "melee_trick": "meleeTrick",
@@ -1741,8 +1792,14 @@ export type DbView = __DbViewBase & {
   readonly "melee_play": __DbViewBase["meleePlay"];
   /** @deprecated Use `meleeQueue` instead. This alias will be removed in the next major version. */
   readonly "melee_queue": __DbViewBase["meleeQueue"];
+  /** @deprecated Use `meleeReplay` instead. This alias will be removed in the next major version. */
+  readonly "melee_replay": __DbViewBase["meleeReplay"];
+  /** @deprecated Use `meleeReplayIndex` instead. This alias will be removed in the next major version. */
+  readonly "melee_replay_index": __DbViewBase["meleeReplayIndex"];
   /** @deprecated Use `meleeResult` instead. This alias will be removed in the next major version. */
   readonly "melee_result": __DbViewBase["meleeResult"];
+  /** @deprecated Use `meleeReward` instead. This alias will be removed in the next major version. */
+  readonly "melee_reward": __DbViewBase["meleeReward"];
   /** @deprecated Use `meleeSeat` instead. This alias will be removed in the next major version. */
   readonly "melee_seat": __DbViewBase["meleeSeat"];
   /** @deprecated Use `meleeTable` instead. This alias will be removed in the next major version. */
@@ -1903,8 +1960,14 @@ export type Tables = __TablesBase & {
   readonly "melee_play": __TablesBase["meleePlay"];
   /** @deprecated Use `meleeQueue` instead. This alias will be removed in the next major version. */
   readonly "melee_queue": __TablesBase["meleeQueue"];
+  /** @deprecated Use `meleeReplay` instead. This alias will be removed in the next major version. */
+  readonly "melee_replay": __TablesBase["meleeReplay"];
+  /** @deprecated Use `meleeReplayIndex` instead. This alias will be removed in the next major version. */
+  readonly "melee_replay_index": __TablesBase["meleeReplayIndex"];
   /** @deprecated Use `meleeResult` instead. This alias will be removed in the next major version. */
   readonly "melee_result": __TablesBase["meleeResult"];
+  /** @deprecated Use `meleeReward` instead. This alias will be removed in the next major version. */
+  readonly "melee_reward": __TablesBase["meleeReward"];
   /** @deprecated Use `meleeSeat` instead. This alias will be removed in the next major version. */
   readonly "melee_seat": __TablesBase["meleeSeat"];
   /** @deprecated Use `meleeTable` instead. This alias will be removed in the next major version. */

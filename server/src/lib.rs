@@ -21,6 +21,7 @@ mod melee;
 mod combat;
 mod constellations;
 mod reducers;
+mod replay;
 mod tables;
 mod types;
 mod words;

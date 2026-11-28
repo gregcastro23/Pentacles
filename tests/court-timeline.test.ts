@@ -1,4 +1,4 @@
-import { describe, expect, it, mock } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import {
   SpacetimeDBBridge,
   type CourtTimelineEvent,
@@ -16,6 +16,30 @@ import { setupVesselDomGlobals } from './helpers/vessel-dom';
 import { liveWalletSync } from '../src/lib/agents/live-wallet-sync';
 
 describe('Court Event Timeline (Arrivals & Contests)', () => {
+  // Avatar registration rehydrates authoritative wallet state from earlier
+  // settlements, so sharing the singleton across tests requires isolation.
+  beforeEach(() => liveWalletSync.clearCache());
+  afterEach(() => liveWalletSync.clearCache());
+
+  it('routes live play options to the selected zone without claiming an immediate dealt seat', () => {
+    const { cleanup } = setupVesselDomGlobals();
+    const prior = (window as any).openZoneGuide;
+    let court: ReturnType<typeof openPentacleCourt> | undefined;
+    try {
+      const opened: number[] = [];
+      (window as any).openZoneGuide = (zone: number) => opened.push(zone);
+      court = openPentacleCourt({ zoneId: 5 });
+      const action = court.getDialog().querySelector<HTMLButtonElement>('[data-action="play-round"]')!;
+      expect(action.textContent).toBe('Live play options');
+      action.click();
+      expect(opened).toEqual([5]);
+      expect(court.getDialog().isConnected).toBe(false);
+    } finally {
+      court?.destroy();
+      (window as any).openZoneGuide = prior;
+      cleanup();
+    }
+  });
   it('formats relative timestamps cleanly', () => {
     const now = Date.now();
     expect(formatCourtTimeAgo(now - 4000)).toBe('Just now');

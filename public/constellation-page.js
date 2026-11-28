@@ -207,6 +207,7 @@
   function enterPool(id) {
     close();
     if (typeof switchTab === "function") switchTab("tab-pools");
+    if (typeof window.switchMobileView === "function") window.switchMobileView("hand");
     if (typeof traceConstellation === "function") setTimeout(() => traceConstellation(id), 60);
   }
 

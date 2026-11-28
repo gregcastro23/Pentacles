@@ -89,19 +89,19 @@ export function createPortraitFace(data: PortraitFaceData): THREE.Group {
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geometry.setIndex(indices); geometry.computeVertexNormals(); softenFaceNormals(geometry);
   geometry.computeBoundingBox(); geometry.computeBoundingSphere();
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .64, metalness: 0, envMapIntensity: .7, side: THREE.DoubleSide });
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .58, metalness: .02, envMapIntensity: .85, side: THREE.DoubleSide });
   const face = new THREE.Mesh(geometry, material); face.name = 'SculptedFaceMesh'; group.add(face);
   const point = (index: number) => new THREE.Vector3().fromArray(data.positions, index * 3);
   const eyes = new THREE.Group(); eyes.name = 'PortraitFaceEyes';
   eyes.position.y = (point(33).y + point(263).y) / 2;
   group.add(eyes);
-  const white = new THREE.MeshStandardMaterial({ color: '#e7dfcf', roughness: .24, envMapIntensity: .8 });
+  const white = new THREE.MeshStandardMaterial({ color: '#e7dfcf', roughness: .22, envMapIntensity: .9 });
   // Clearcoat provides a corneal reflection on the existing eye meshes: no extra
   // transparent shell, transmission buffer, texture or render pass.
-  const corneal = { roughness: .3, metalness: 0, clearcoat: 1, clearcoatRoughness: .08, ior: 1.38, envMapIntensity: .9 };
+  const corneal = { roughness: .25, metalness: 0, clearcoat: 1, clearcoatRoughness: .06, ior: 1.38, envMapIntensity: 1.0 };
   const iris = new THREE.MeshPhysicalMaterial({ ...corneal, color: '#514535' });
   const pupil = new THREE.MeshPhysicalMaterial({ ...corneal, color: '#121317' });
-  const sphere = new THREE.SphereGeometry(1, 16, 12);
+  const sphere = new THREE.SphereGeometry(1, 28, 20);
   for (const [outer, inner, irisOffset] of [[33, 133, 0], [263, 362, 15]]) {
     const a = point(outer), b = point(inner), center = a.clone().add(b).multiplyScalar(.5);
     const eye = new THREE.Mesh(sphere, white);

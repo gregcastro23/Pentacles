@@ -82,7 +82,7 @@ export interface CourtViewOptions {
   client?: any;
   faction?: number | null;
   zoneId?: number | null;
-  onClose?: () => void;
+  onClose?: (reason: 'dismiss' | 'navigate') => void;
 }
 
 /** Read-only map inspection. Example vessels are always an explicit opt-in. */
@@ -96,6 +96,7 @@ export function openPentacleCourt(options: CourtViewOptions = {}) {
       <div class="pk-court-brand"><span aria-hidden="true">✧</span><div><p>PENTACLES / THE ELEVEN ZONES</p><h1 id="pk-court-title">The Agent Court</h1></div></div>
       <div class="pk-court-header-actions">
         <div class="pk-court-modes" role="group" aria-label="Court data source"><button type="button" data-mode="live" aria-pressed="true">Live court</button><button type="button" data-mode="examples" aria-pressed="false">Example vessels</button></div>
+        <button type="button" class="pk-court-rounds-btn" data-action="open-rounds">⚔ Pentacles Rounds</button>
         <button type="button" data-action="close" autofocus>Back to sky <span aria-hidden="true">↗</span></button>
       </div>
     </header>
@@ -120,6 +121,7 @@ export function openPentacleCourt(options: CourtViewOptions = {}) {
         <label class="pk-court-field">Territory<select aria-label="Territory"><option value="all">All eleven zones</option>${Array.from({ length: 11 }, (_, i) => `<option value="${i}">${getZoneTitle(i)}</option>`).join('')}</select></label>
         <section class="pk-court-detail" aria-label="Selection details" tabindex="-1"></section>
         <button type="button" class="pk-court-focus" data-action="focus" disabled>Focus selected model</button>
+        <section class="pk-court-round-panel" aria-label="Pentacles round access"></section>
         <div class="pk-court-timeline-heading"><h3>Arrival & contest timeline</h3><span class="pk-court-timeline-count"></span></div>
         <div class="pk-court-timeline-categories" role="group" aria-label="Timeline category filter">
           <button type="button" data-timeline-category="all" class="pk-court-timeline-filter" aria-pressed="true">All</button>
@@ -139,6 +141,7 @@ export function openPentacleCourt(options: CourtViewOptions = {}) {
   const territory = get<HTMLSelectElement>('select');
   const search = get<HTMLInputElement>('input');
   const detail = get('.pk-court-detail');
+  const roundPanel = get<HTMLElement>('.pk-court-round-panel');
   const roster = get('.pk-court-roster');
   const timelineHost = get<HTMLDivElement>('.pk-court-timeline');
   const timelineCount = get<HTMLSpanElement>('.pk-court-timeline-count');
@@ -168,6 +171,7 @@ export function openPentacleCourt(options: CourtViewOptions = {}) {
   let followAction = false;
   let quality: AvatarRenderQuality = 'sharp';
   let detailSignature = '';
+  let roundPanelSignature = '';
   let frame = 0;
   let lastTime = performance.now();
   let lastRefresh = 0;
@@ -198,7 +202,7 @@ export function openPentacleCourt(options: CourtViewOptions = {}) {
     get('.pk-court-source-note').textContent = mode === 'examples'
       ? 'Four reference vessels · Sample ownership and ratings'
       : !connected ? 'Waiting for connection · Any visible state is the last received snapshot'
-      : 'Territories and seated agents from the shared map';
+      : 'Live territories and observed table locations · settled seats show the last completed round';
     const selected = arena.selection;
     const agent = selected?.agentId ? arena.avatarRegistry.get(selected.agentId) : undefined;
     const zone = selected ? arena.zones.get(selected.zoneId) : undefined;
@@ -239,6 +243,37 @@ export function openPentacleCourt(options: CourtViewOptions = {}) {
         <p class="pk-court-activity">${zone.inFlux ? `In flux · ${Math.round(zone.fluxLevel / 10)}%` : 'Stable territory'}</p><p class="pk-court-notice">${escape(access ?? 'Accessible to your faction.')}</p>`);
     } else {
       setDetail('<p class="pk-court-eyebrow">A LIVING CONSTELLATION</p><h3>Choose your perspective.</h3><p>Select a named territory or a vessel to explore its identity, presence and place in the war.</p><div class="pk-court-legend"><span>5 Houses</span><span>5 Spires</span><span>1 Crown</span></div>');
+    }
+
+    const activeRounds = mode === 'live' ? bridge.getActiveRounds() : [];
+    const targetZoneId = selected?.zoneId ?? (activeRounds[0]?.zoneId ?? 0);
+    const roundSummary = mode === 'live' && selected ? bridge.getZoneRoundSummary(selected.zoneId) : null;
+    const roundTitle = selected ? `${getZoneTitle(selected.zoneId)} Pentacles Round` : 'Active Pentacles Rounds';
+    const roundStatusText = roundSummary
+      ? `${roundSummary.isLive ? 'LIVE ROUND' : 'SETTLED'} · Table #${escape(roundSummary.tableId)} · R${roundSummary.roundIndex} · Trick ${roundSummary.trickNumber}/12 · ${roundSummary.seatCount} Seats · Trump: ${escape(roundSummary.trumpSuit.toUpperCase())}`
+      : selected
+        ? 'No current table observed · practice now or queue for the next eligible deal'
+        : activeRounds.length
+          ? `${activeRounds.length} live round${activeRounds.length === 1 ? '' : 's'} underway across the 11 zones`
+          : 'Select a territory to watch, review results, practice, or join its next deal';
+    const roundChipsHtml = !selected && activeRounds.length
+      ? `<div class="pk-court-round-chips">${activeRounds.slice(0, 4).map(r => `<button type="button" class="pk-court-round-chip" data-round-zone="${r.zoneId}">⚔ ${escape(getZoneTitle(r.zoneId))} · R${r.roundIndex} (${r.trickNumber}/12)</button>`).join('')}</div>`
+      : '';
+    const nextRoundPanelHtml = `
+      <div class="pk-court-round-head">
+        <span class="pk-court-round-dot ${roundSummary?.isLive || activeRounds.length ? 'is-live' : ''}"></span>
+        <strong>${escape(roundTitle)}</strong>
+      </div>
+      <p class="pk-court-round-meta">${roundStatusText}</p>
+      ${roundChipsHtml}
+      <div class="pk-court-round-actions">
+        <button type="button" class="pk-court-round-btn is-watch" data-action="enter-round" data-zone-id="${targetZoneId}">⚔ ${roundSummary?.isLive ? 'Watch ongoing round' : roundSummary ? 'View round results' : 'Open zone table'}</button>
+        <button type="button" class="pk-court-round-btn is-play" data-action="play-round" data-zone-id="${targetZoneId}">Live play options</button>
+      </div>
+    `;
+    if (nextRoundPanelHtml !== roundPanelSignature) {
+      roundPanel.innerHTML = nextRoundPanelHtml;
+      roundPanelSignature = nextRoundPanelHtml;
     }
     const query = search.value.trim().toLocaleLowerCase();
     const agents = [...arena.avatarRegistry.values()].sort((a, b) => a.payload.handle.localeCompare(b.payload.handle));
@@ -475,7 +510,7 @@ export function openPentacleCourt(options: CourtViewOptions = {}) {
     }
     frame = requestAnimationFrame(animate);
   }
-  function destroy() {
+  function destroy(reason: 'dismiss' | 'navigate' = 'dismiss') {
     if (disposed) return;
     disposed = true;
     cancelAnimationFrame(frame);
@@ -493,10 +528,10 @@ export function openPentacleCourt(options: CourtViewOptions = {}) {
     dialog.close();
     dialog.remove();
     if (returnFocus?.isConnected) returnFocus.focus();
-    options.onClose?.();
+    options.onClose?.(reason);
   }
   dialog.addEventListener('cancel', event => { event.preventDefault(); destroy(); });
-  dialog.addEventListener('close', destroy);
+  dialog.addEventListener('close', () => destroy());
   dialog.addEventListener('click', event => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
     if (!button) return;
@@ -514,8 +549,50 @@ export function openPentacleCourt(options: CourtViewOptions = {}) {
       }
       refresh();
     }
+    if (button.dataset.roundZone != null) {
+      const zId = Number(button.dataset.roundZone);
+      if (Number.isFinite(zId)) {
+        territory.value = String(zId);
+        arena.selectZone(zId);
+        navigation?.focusSelection();
+        refresh();
+      }
+      return;
+    }
     switch (button.dataset.action) {
       case 'close': destroy(); break;
+      case 'open-rounds': {
+        const zId = arena.selection?.zoneId ?? bridge.getActiveRounds()[0]?.zoneId ?? 0;
+        destroy('navigate');
+        if (typeof window !== 'undefined') {
+          if (typeof (window as any).openLiveRound === 'function') {
+            (window as any).openLiveRound(zId, { autoOpenTable: false });
+          } else if (typeof (window as any).switchScreen === 'function') {
+            (window as any).switchScreen('melee');
+          }
+        }
+        break;
+      }
+      case 'enter-round': {
+        const zId = Number(button.dataset.zoneId ?? arena.selection?.zoneId ?? 0);
+        destroy('navigate');
+        if (typeof window !== 'undefined' && typeof (window as any).openLiveRound === 'function') {
+          (window as any).openLiveRound(zId, { mode: 'watch' });
+        }
+        break;
+      }
+      case 'play-round': {
+        const zId = Number(button.dataset.zoneId ?? arena.selection?.zoneId ?? 0);
+        destroy('navigate');
+        if (typeof window !== 'undefined' && typeof (window as any).openZoneGuide === 'function') {
+          (window as any).openZoneGuide(zId);
+        } else if (typeof window !== 'undefined' && typeof (window as any).quickJoinZoneRound === 'function') {
+          (window as any).quickJoinZoneRound(zId, { playImmediately: true });
+        } else if (typeof window !== 'undefined' && typeof (window as any).openLiveRound === 'function') {
+          (window as any).openLiveRound(zId, { mode: 'play' });
+        }
+        break;
+      }
       case 'overview': navigation?.overview(); break;
       case 'top': navigation?.overview(true); break;
       case 'in': navigation?.zoom(0.8); break;

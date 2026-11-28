@@ -9,26 +9,12 @@ import { toast } from '../ui/toast.js'
 import { letterFor } from './letters.js'
 import { ARCANA_NAMES, MAJOR_NAMES, rankName } from '../alchm-chart/deck.js'
 import { readNatalChart } from './natal-chart.js'
-
-const PLANET_NAMES = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto']
+import { planetIdx } from '../alchm-chart/war-model.js'
 
 const sameIdentity = (a, b) =>
   !!a && !!b && String(a).toLowerCase().replace(/^0x/, '') === String(b).toLowerCase().replace(/^0x/, '')
 
-function planetIndex(v) {
-  if (v == null) return 0
-  if (typeof v === 'number') return v
-  if (typeof v === 'string') {
-    const i = PLANET_NAMES.indexOf(v)
-    return i >= 0 ? i : 0
-  }
-  if (typeof v === 'object') {
-    const key = Object.keys(v)[0]
-    const i = PLANET_NAMES.indexOf(key)
-    return i >= 0 ? i : 0
-  }
-  return 0
-}
+const planetIndex = (v) => planetIdx(v) ?? 0
 
 function suitName(v) {
   if (v && typeof v === 'object') return Object.keys(v)[0].toLowerCase()
@@ -52,43 +38,43 @@ function deriveCardTitle(card) {
   return `${rankName(rank)} of ${suitCap}`
 }
 
-export async function restoreProfileFromSpacetimeDB(net, state) {
-  if (!net || !net.isLive || !net.identity) return
+export async function restoreProfileFromSpacetimeDB(net, state, { strict = false } = {}) {
+  if (!net || !net.isLive || !net.identity) return { ok: false }
 
   const myId = net.identity
 
   try {
     // 1. Fetch player table
-    const players = await net.query('SELECT * FROM player').catch(() => [])
+    const query = (sql) => net.query(sql).catch(error => { if (strict) throw error; return [] })
+    const players = await query('SELECT * FROM player')
     const pRow = players.find(
       (r) => r.identity && (r.identity === myId || sameIdentity(r.identity.__identity__ ?? r.identity, myId))
     )
 
     if (!pRow) {
       console.info('[CloudSync] No registered player found on SpacetimeDB for this identity.')
-      return
+      return { ok: false }
     }
 
     const handle = pRow.handle
     console.info(`[CloudSync] Syncing player "${handle}" with SpacetimeDB authoritative state...`)
 
-    // Start live reactive subscriptions immediately for all users (existing & new)
-    startLiveInventorySync(net, state)
-
     // 2. Read the caller's natal chart from the per-sender WebSocket view.
     const ncRow = await readNatalChart(net)
 
     // 3. Fetch cards
-    const cards = await net.query('SELECT * FROM card').catch(() => [])
+    const cards = await query('SELECT * FROM card')
     const myCards = cards.filter(
       (r) => r.owner && (r.owner === myId || sameIdentity(r.owner.__identity__ ?? r.owner, myId))
     )
 
     // 4. Fetch deck slots
-    const slots = await net.query('SELECT * FROM deck_slot').catch(() => [])
+    const slots = await query('SELECT * FROM deck_slot')
     const mySlots = slots.filter(
       (r) => r.owner && (r.owner === myId || sameIdentity(r.owner.__identity__ ?? r.owner, myId))
     )
+
+    if (strict && (!ncRow || myCards.length < 12 || mySlots.length === 0)) throw new Error('Registration confirmed, but the server deck is not ready. Retry loading your deck.')
 
     // Reconstruct chart placements first so cards can derive sign_idx
     let clientChart = null
@@ -173,6 +159,7 @@ export async function restoreProfileFromSpacetimeDB(net, state) {
       localData.player = localData.player || {}
       localData.player.handle = handle
       localData.player.faction = planetIndex(pRow.faction)
+      localData.player.deck_seed = Number(pRow.deck_seed || 0)
       localData.player.tokens = Number(pRow.tokens ?? localData.player.tokens ?? 0)
       localData.player.word_wins = Number(pRow.word_wins ?? localData.player.word_wins ?? 0)
       if (clientChart) localData.player.chart = clientChart
@@ -185,32 +172,16 @@ export async function restoreProfileFromSpacetimeDB(net, state) {
       if (state) {
         if (clientCollection.length > 0) state.collection = clientCollection
         if (clientDeck.length > 0) state.deck = clientDeck
-        if (state.player) {
-          state.player.tokens = localData.player.tokens
-          state.player.word_wins = localData.player.word_wins
-          if (clientChart) state.player.chart = clientChart
-        }
+        state.player = { ...localData.player }
         if (typeof state.save === 'function') state.save()
       }
       if (window.renderAll) window.renderAll()
       if (window.renderActiveHand) window.renderActiveHand()
-      return
+      startLiveInventorySync(net, state)
+      return { ok: true }
     }
 
     // First load on new machine / cleared storage
-    if (clientCollection.length === 0 && window.state && typeof window.state.mintStarterDeck === 'function' && clientChart) {
-      window.state.player = {
-        handle,
-        faction: planetIndex(pRow.faction),
-        chart: clientChart,
-        deck_seed: Number(pRow.deck_seed || 0),
-        tokens: Number(pRow.tokens || 0),
-        word_wins: Number(pRow.word_wins || 0),
-      }
-      clientCollection = window.state.mintStarterDeck(clientChart)
-      clientDeck = window.state.deck || []
-    }
-
     const clientState = {
       player: {
         handle,
@@ -222,15 +193,15 @@ export async function restoreProfileFromSpacetimeDB(net, state) {
       },
       collection: clientCollection,
       deck: clientDeck,
-      map: [],
-      leaderboard: [],
-      seasonDegree: 0,
+      map: Array.isArray(window.state?.map) && window.state.map.length === 11 ? window.state.map : [],
+      leaderboard: Array.isArray(window.state?.leaderboard) && window.state.leaderboard.length === 10 ? window.state.leaderboard : [],
+      seasonDegree: window.state?.seasonDegree || 0,
       wordDuels: [],
       agentChats: {},
       jingPool: null,
       jingDuels: {},
       holdings: {},
-      observer: clientChart ? { lat: Number(clientChart.birth_lat), lon: Number(clientChart.birth_lon) } : { lat: 40.7128, lon: -74.006 },
+      observer: state?.observer || { lat: 40.7128, lon: -74.006 },
       rituals: {},
     }
 
@@ -250,7 +221,7 @@ export async function restoreProfileFromSpacetimeDB(net, state) {
     if (window.CookieSync) window.CookieSync.persistAll()
 
     if (state && typeof state.load === 'function') {
-      state.load()
+      if (!state.load()) throw new Error('The registered profile could not load. Retry loading your deck.')
       if (window.renderAll) window.renderAll()
       if (window.renderActiveHand) window.renderActiveHand()
       toast(`Restored profile "${handle}" from SpacetimeDB!`, { type: 'success', title: 'Cloud Sync' })
@@ -258,8 +229,11 @@ export async function restoreProfileFromSpacetimeDB(net, state) {
 
     // Start live reactive subscriptions for continuous inventory/deck sync
     startLiveInventorySync(net, state)
+    return { ok: true }
   } catch (err) {
+    if (strict) throw err
     console.error('[CloudSync] Failed to restore profile from SpacetimeDB:', err)
+    return { ok: false }
   }
 }
 

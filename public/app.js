@@ -361,75 +361,23 @@
       requestAnimationFrame(draw);
     })();
 
-    // Geolocation → observer inputs (anchors the live star map to where you stand)
-    function useMyLocation() {
-      requestGeolocationConsent(
-        () => useMyLocationImpl(),
-        () => {
-          document.getElementById("ob-lat").value = "40.7128";
-          document.getElementById("ob-lon").value = "-74.0060";
-        }
-      );
-    }
-
-    function useMyLocationImpl() {
-      if (!navigator.geolocation) { toast("Geolocation is not available in this browser.", { type: "warn" }); return; }
-      navigator.geolocation.getCurrentPosition(
-        pos => {
-          document.getElementById("ob-lat").value = pos.coords.latitude.toFixed(4);
-          document.getElementById("ob-lon").value = pos.coords.longitude.toFixed(4);
-          synth.playSelect();
-        },
-        err => toast("Could not read your location (" + err.message + ") — enter lat/lon manually.", { type: "warn" })
-      );
-    }
-
     // Onboarding Calculation
     function calculateNatalOnboarding() {
       try {
-        const handleInput = document.getElementById("ob-handle");
-        let handle = handleInput ? handleInput.value.trim() : "";
-        if (!handle) {
-          handle = "Cryptonym_" + Math.floor(1000 + Math.random() * 9000);
-          if (handleInput) handleInput.value = handle;
-        }
+        if (window.onboardingPending || window.onboardingRegistered) return;
+        const value = id => document.getElementById(id)?.value || "";
+        const prepared = window.Pentacles.playerSetup?.prepare() ?? window.Pentacles.onboarding.prepareNatal({
+          handle: value("ob-handle"), date: value("ob-date"), time: value("ob-time"),
+          timezone: value("ob-timezone"), utcOffset: value("ob-offset"),
+          unknownTime: !!document.getElementById("ob-unknown-time")?.checked,
+          lat: value("ob-lat"), lon: value("ob-lon")
+        });
+        const { handle, chart, picks } = prepared;
+        document.getElementById("ob-input-status").textContent = "";
+        document.getElementById("ob-registration-status").textContent = "";
+        document.getElementById("ob-chart-summary").textContent =
+          `${prepared.chartSource === "moment" ? "Current-moment game chart" : chart.time_known ? "Birth instant" : "Time unknown · local noon estimate"}: ${new Date(chart.birth_unix * 1000).toISOString().replace("T", " ").replace(".000Z", " UTC")} · ${chart.birth_timezone}.`;
 
-        const dateInput = document.getElementById("ob-date");
-        const timeInput = document.getElementById("ob-time");
-        const locInput = document.getElementById("ob-loc");
-        const date = (dateInput && dateInput.value) || "1998-05-14";
-        const time = (timeInput && timeInput.value) || "14:30";
-        const loc = (locInput && locInput.value) || "New York, US";
-
-        // Anchor the live sky to the observer before the map first renders.
-        const latInput = document.getElementById("ob-lat");
-        const lonInput = document.getElementById("ob-lon");
-        const lat = latInput ? parseFloat(latInput.value) : 40.7128;
-        const lon = lonInput ? parseFloat(lonInput.value) : -74.0060;
-        if (Number.isFinite(lat) && Number.isFinite(lon) && window.state) {
-          window.state.observer = {
-            lat: Math.max(-90, Math.min(90, lat)),
-            lon: Math.max(-180, Math.min(180, lon))
-          };
-        }
-        if (window.state && typeof window.state.recomputeSky === "function") {
-          window.state.recomputeSky();
-        }
-
-        // Calculate deterministic local placements.
-        const chart = (typeof deriveLocalNatalChart === "function")
-          ? deriveLocalNatalChart(`${date} ${time} ${loc}`)
-          : { placements: [], ascendant: 0, midheaven: 0 };
-
-        const birthMs = Date.parse(`${date}T${time || "12:00"}`);
-        if (Number.isFinite(birthMs)) chart.birth_unix = Math.floor(birthMs / 1000);
-        if (Number.isFinite(lat)) chart.birth_lat = lat;
-        if (Number.isFinite(lon)) chart.birth_lon = lon;
-
-        const picks = (typeof scoreFactions === "function")
-          ? scoreFactions(chart)
-          : [{ id: 0, score: 5 }, { id: 1, score: 3 }, { id: 2, score: 2 }];
-        
         // Populate choices Grid
         const grid = document.getElementById("faction-picks-grid");
         if (grid) {
@@ -447,7 +395,7 @@
               <div class="faction-choice-card" onclick="selectFactionPick(${pick.id})" id="faction-pick-${pick.id}">
                 <div class="faction-choice-sigil" style="color: ${color}">${glyph}</div>
                 <div class="faction-choice-name">${name}</div>
-                <div style="font-size:9px; color:var(--dim); margin-top:4px">Score: ${pick.score}</div>
+                <div style="font-size:9px; color:var(--dim); margin-top:4px">Score: ${pick.score.toFixed(1)}</div>
                 <button type="button" class="btn" style="padding: 2px 7px; font-size: 9px; margin-top: 6px; border-color: rgba(216,180,106,0.3);" onclick="event.stopPropagation(); if(typeof openFactionPage==='function')openFactionPage(${pick.id})" title="Inspect ${name} Faction Dossier">✦ Dossier ↗</button>
               </div>
             `;
@@ -471,17 +419,14 @@
 
         if (window.synth && window.synth.playSelect) window.synth.playSelect();
       } catch (err) {
-        console.error("[Pentacles] Onboarding step 1 error:", err);
-        const s1 = document.getElementById("onboarding-step-1");
-        const s2 = document.getElementById("onboarding-step-2");
-        if (s1) s1.style.display = "none";
-        if (s2) s2.style.display = "flex";
-        if (typeof selectFactionPick === "function") selectFactionPick(0);
+        const status = document.getElementById("ob-setup-status") || document.getElementById("ob-input-status");
+        if (status) { status.textContent = err.message || String(err); status.tabIndex = -1; status.focus?.(); }
       }
     }
 
     window.chosenFaction = null;
     function selectFactionPick(factionId) {
+      if (window.onboardingPending || window.onboardingRegistered) return;
       document.querySelectorAll(".faction-choice-card").forEach(el => el.classList.remove("selected"));
       const targetCard = document.getElementById(`faction-pick-${factionId}`);
       if (targetCard) targetCard.classList.add("selected");
@@ -491,54 +436,49 @@
       if (window.synth && window.synth.playClick) window.synth.playClick();
     }
 
-    function confirmFactionOnboarding() {
+    async function confirmFactionOnboarding() {
+      if (window.onboardingPending) return;
+      const button = document.getElementById("faction-confirm-btn");
+      const back = document.getElementById("ob-back-btn");
+      const status = document.getElementById("ob-registration-status");
+      window.onboardingPending = true;
+      if (button) button.disabled = true;
+      if (back) back.disabled = true;
       try {
-        if (window.chosenFaction === null || window.chosenFaction === undefined) {
-          window.chosenFaction = 0; // Default to Sun if unselected
+        if (!window.tempChart || window.chosenFaction == null) throw new Error("Review your birth details and choose a faction first.");
+        const net = window.Pentacles?.net;
+        if (!net?.isLive) throw new Error("Live connection unavailable. Reconnect and retry, or explore practice from the welcome screen.");
+        if (!window.onboardingRegistered) {
+          if (status) status.textContent = "Registering your live player…";
+          const result = await window.Pentacles.register.registerLive(window.tempHandle, window.tempChart, window.chosenFaction, window.state?.observer);
+          if (!result?.ok) throw new Error("Registration was not confirmed. Reconnect and retry.");
+          window.onboardingRegistered = true;
         }
-        let handle = window.tempHandle;
-        if (!handle) {
-          const handleInput = document.getElementById("ob-handle");
-          handle = (handleInput && handleInput.value.trim()) || "Cryptonym_108";
-        }
-        if (!window.tempChart) {
-          window.tempChart = (typeof deriveLocalNatalChart === "function")
-            ? deriveLocalNatalChart("1998-05-14 14:30 New York, US")
-            : { placements: [], ascendant: 0, midheaven: 0 };
-        }
-
-        if (window.state && typeof window.state.registerPlayer === "function") {
-          window.state.registerPlayer(handle, window.chosenFaction, window.tempChart);
-          if (window.tempSolanaAddress && window.state.player) {
-            window.state.player.solana_pubkey = window.tempSolanaAddress;
-            window.tempSolanaAddress = null;
-          }
-          if (typeof window.state.save === "function") window.state.save();
-        }
-        
-        // Dismiss overlay
+        if (status) status.textContent = "Registration confirmed. Loading your server deck…";
+        const restored = await window.Pentacles.restoreProfile({ strict: true });
+        if (!restored?.ok) throw new Error("Your player is registered, but the deck could not load. Retry to load it.");
         const ob = document.getElementById("onboarding-overlay");
         if (ob) ob.style.display = "none";
-        if (window.synth && window.synth.playFanfare) window.synth.playFanfare();
-
-        // Full UI Render
+        window.onboardingRegistered = false;
+        if (window.synth?.playFanfare) window.synth.playFanfare();
         if (typeof renderAll === "function") renderAll();
-
-        // Online: also register a server-side player so cast_word + the live game
-        // work. Fire-and-forget so it never blocks onboarding; toast the result.
-        const reg = window.Pentacles && window.Pentacles.register;
-        if (reg && window.Pentacles.net && window.Pentacles.net.isLive && window.state && window.state.player) {
-          reg.registerLive(window.state.player.handle, window.state.player.chart, window.state.player.faction, window.state.observer)
-            .then(() => { if (typeof toast === "function") toast(`Registered ${window.state.player.handle} on live module.`, { type: "success", title: "SpacetimeDB" }); })
-            .catch((e) => { if (typeof toast === "function") toast(`Live registration failed: ${e.message || e}`, { type: "warn", title: "SpacetimeDB" }); });
-        }
+        if (window.Pentacles?.playerSetup && window.openPracticeRound) window.openPracticeRound(0, { fromWelcome:true,profile:window.Pentacles.playerSetup.getProfile() });
       } catch (err) {
-        console.error("[Pentacles] Confirm onboarding error:", err);
-        const ob = document.getElementById("onboarding-overlay");
-        if (ob) ob.style.display = "none";
-        if (typeof renderAll === "function") renderAll();
+        if (status) status.textContent = err.message || String(err);
+      } finally {
+        window.onboardingPending = false;
+        if (button) { button.disabled = false; button.textContent = window.onboardingRegistered ? "Retry loading your deck" : "Confirm live registration"; }
+        if (back) back.disabled = !!window.onboardingRegistered;
       }
     }
+
+    window.editNatalOnboarding = () => {
+      if (window.onboardingPending || window.onboardingRegistered) return;
+      document.getElementById("onboarding-step-1").style.display = "flex";
+      document.getElementById("onboarding-step-2").style.display = "none";
+      window.tempChart = null;
+      window.chosenFaction = null;
+    };
 
     window.calculateNatalOnboarding = calculateNatalOnboarding;
     window.selectFactionPick = selectFactionPick;
@@ -668,7 +608,7 @@
 
       const isSelected = state.selectedCards.has(c.cardId) || state.selectedCards.has(Number(c.cardId));
       const selClass = isSelected ? "selected" : "";
-      const actionFn = isSelectionMode ? `autoPlaceCardInSiege(${c.cardId})` : `handleCollectionCardClick(${c.cardId})`;
+      const actionFn = `window.openCardDetails && window.openCardDetails(${c.cardId}, this)`;
       const dragAttr = isSelectionMode
         ? `draggable="true" ondragstart="handleCardDragStart(event, ${c.cardId})" ondragend="handleCardDragEnd(event, ${c.cardId})"`
         : "";
@@ -739,6 +679,7 @@
              role="button"
              tabindex="0"
              aria-label="${ariaLabel}"
+             aria-description="Click or hold to inspect. Turn through artwork, stats, and meanings."
              ${dragAttr}
              onclick="${actionFn}"
              onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault(); ${actionFn};}">
@@ -874,6 +815,11 @@
 
     function attachTouchDragListeners() {
       let touchedCardId = null;
+      window.cancelCardTouchDrag = () => {
+        touchedCardId = null;
+        window.draggingCardId = null;
+        document.querySelectorAll('.zone-shape').forEach(s => s.classList.remove('drag-over'));
+      };
 
       window.addEventListener("touchstart", (e) => {
         const cardEl = e.target.closest(".web-card");
@@ -905,6 +851,7 @@
         }
         touchedCardId = null;
       });
+      window.addEventListener('touchcancel', window.cancelCardTouchDrag);
     }
 
     // Export Drag & Drop functions to window scope
@@ -1001,7 +948,7 @@
 
       state.map.forEach(zone => {
         const ownerStr = zone.owner !== null ? `${PLANET_GLYPHS[zone.owner]} ${PLANET_NAMES[zone.owner]}` : "Neutral";
-        const zoneName = zone.kind === "house" ? `House ${zone.zone_id}` : (zone.kind === "spire" ? `Spire ${zone.zone_id}` : "Crown Zenith");
+        const zoneName = zoneDisplayName(zone.zone_id);
 
         // Compute meter fills
         const valPercent = ((zone.control + 1000) / 2000) * 100;
@@ -1024,6 +971,13 @@
             </div>
             <div class="control-meter-bar">
               <div class="control-meter-fill" style="width: ${valPercent}%; background: ${fillCol};"></div>
+            </div>
+            <div class="zone-round-row">
+              <span class="zone-round-badge">⚔ Pentacles Round Ready</span>
+              <span class="zone-round-btns">
+                <button type="button" class="zone-round-btn" onclick="event.stopPropagation(); if(window.openLiveRound) window.openLiveRound(${zone.zone_id}, { mode: 'watch' })">⚔ Table</button>
+                <button type="button" class="zone-round-btn is-play" onclick="event.stopPropagation(); if(window.quickJoinZoneRound) window.quickJoinZoneRound(${zone.zone_id}, { playImmediately: true })">⚡ Play</button>
+              </span>
             </div>
           </div>
         `;
@@ -1408,7 +1362,7 @@
           circle.style.color = fillCol;
 
           const tip = document.createElementNS(NS, "title");
-          const zoneName = star.zone === 10 ? "Crown Zenith" : (star.zone >= 5 ? `Spire ${star.zone}` : `House ${star.zone}`);
+          const zoneName = zoneDisplayName(star.zone);
           let starRitualText = "";
           if (state.player && state.rituals) {
             const rit = state.rituals[`zone_${star.zone}`];
@@ -1526,7 +1480,7 @@
         const discR = PLANET_DISC_R[p.body] || 7;
         const glyphCh = PLANET_GLYPHS[p.body] || (AWlib && AWlib.bodyGlyph(p.body)) || "⚷";
         const nameCh = PLANET_NAMES[p.body] || (AWlib && AWlib.bodyName(p.body)) || "Body";
-        const zoneName = p.zone === 10 ? "Crown Zenith" : (p.zone >= 5 ? `Spire ${p.zone}` : `House ${p.zone}`);
+        const zoneName = zoneDisplayName(p.zone);
 
         const node = document.createElementNS(NS, "g");
         node.setAttribute("class", "planet-node" + (p.body === 10 ? " comet-node" : ""));
@@ -1844,7 +1798,14 @@
     // Populate user profile info in banner
     function renderUserBanner() {
       const banner = document.getElementById("player-banner");
-      if (!state.player) return;
+      if (!state.player) {
+        banner.replaceChildren();
+        const label = document.createElement("span"); label.textContent = "Exploring as a guest";
+        const create = document.createElement("button"); create.type = "button"; create.className = "btn"; create.textContent = "Create your deck";
+        create.onclick = () => { document.getElementById("onboarding-overlay").style.display = "flex"; };
+        banner.append(label, create);
+        return;
+      }
       const fIdx = state.player.faction;
       const solStr = state.player.solana_pubkey 
         ? `<span style="font-size: 9px; color: var(--gold); font-family: var(--mono); background: rgba(216,180,106,0.1); border: 1px solid rgba(216,180,106,0.25); padding: 2px 6px; border-radius: 2px; text-shadow: none;">Solana: ${state.player.solana_pubkey.slice(0,4)}...${state.player.solana_pubkey.slice(-4)}</span>` 
@@ -1972,7 +1933,13 @@
       document.getElementById("onboarding-step-1").style.display = "flex";
       document.getElementById("onboarding-step-2").style.display = "none";
       
-      document.getElementById("ob-handle").value = "NewSeeker";
+      if (!window.onboardingRegistered && !window.onboardingPending) {
+        for (const id of ["ob-handle", "ob-date", "ob-time", "ob-timezone", "ob-offset", "ob-lat", "ob-lon"]) document.getElementById(id).value = "";
+        document.getElementById("ob-unknown-time").checked = false;
+        document.getElementById("ob-time").disabled = false;
+        window.tempChart = null;
+        window.chosenFaction = null;
+      }
       synth.playSelect();
     }
 
@@ -2133,27 +2100,27 @@
       initHologramControls();
       requestAnimationFrame(animateFrame);
 
-      // Explicitly attach click handlers to onboarding action buttons
+      // Assign once: these buttons also have HTML fallbacks. addEventListener
+      // used to invoke registration twice for a single confirmation click.
       const startBtn = document.getElementById("ob-start-btn");
       if (startBtn) {
-        startBtn.addEventListener("click", (e) => {
+        startBtn.onclick = (e) => {
           e.preventDefault();
           calculateNatalOnboarding();
-        });
+        };
       }
 
       const confirmBtn = document.getElementById("faction-confirm-btn");
       if (confirmBtn) {
-        confirmBtn.addEventListener("click", (e) => {
+        confirmBtn.onclick = (e) => {
           e.preventDefault();
           confirmFactionOnboarding();
-        });
+        };
       }
 
       const loaded = state.load();
       if (loaded && state.player) {
-        // Load direct to board
-        document.getElementById("onboarding-overlay").style.display = "none";
+        // The melee setup remains the landing view; live data loads behind it.
         renderAll();
       } else {
         // No seeker yet — still chart the live sky behind the onboarding veil.
@@ -2658,17 +2625,7 @@
           <div class="ritual-target-info" style="gap:8px;">
             <span class="ritual-target-sigil" style="color: ${titleColor};">${sigil}</span>
             <select class="melee-zone-selector" onchange="selectZone(Number(this.value))" title="Switch Star Zone">
-              <option value="0" ${targetId===0?'selected':''}>Zone 0 · House I (Aries · Wands)</option>
-              <option value="1" ${targetId===1?'selected':''}>Zone 1 · House II (Taurus · Pentacles)</option>
-              <option value="2" ${targetId===2?'selected':''}>Zone 2 · House III (Gemini · Swords)</option>
-              <option value="3" ${targetId===3?'selected':''}>Zone 3 · House IV (Cancer · Cups)</option>
-              <option value="4" ${targetId===4?'selected':''}>Zone 4 · House V (Leo · Wands)</option>
-              <option value="5" ${targetId===5?'selected':''}>Zone 5 · Spire 1 (Virgo · Pentacles)</option>
-              <option value="6" ${targetId===6?'selected':''}>Zone 6 · Spire 2 (Libra · Swords)</option>
-              <option value="7" ${targetId===7?'selected':''}>Zone 7 · Spire 3 (Scorpio · Cups)</option>
-              <option value="8" ${targetId===8?'selected':''}>Zone 8 · Spire 4 (Sagittarius · Wands)</option>
-              <option value="9" ${targetId===9?'selected':''}>Zone 9 · Spire 5 (Capricorn · Pentacles)</option>
-              <option value="10" ${targetId===10?'selected':''}>Zone 10 · Crown Zenith (Swords)</option>
+              ${Array.from({ length: 11 }, (_, zoneId) => `<option value="${zoneId}" ${targetId===zoneId?'selected':''}>${zoneDisplayName(zoneId)}</option>`).join('')}
             </select>
           </div>
           <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
@@ -2770,6 +2727,10 @@ function requestGeolocationConsent(onAllow, onFixed) {
   } else if (consent === "denied") {
     if (onFixed) onFixed();
   } else {
+    // The opening melee uses a fixed sky and needs no location permission.
+    // GPS remains an explicit option when the player later explores the map.
+    const welcome = document.getElementById("onboarding-overlay");
+    if (welcome && welcome.style.display !== "none") { if (onFixed) onFixed(); return; }
     pendingGeoAllowCb = onAllow;
     pendingGeoFixedCb = onFixed;
     const modal = document.getElementById("geolocation-consent-modal");
@@ -2868,7 +2829,6 @@ window.setGeolocationConsent = setGeolocationConsent;
 window.deleteSeekerIdentity = deleteSeekerIdentity;
 window.getLocalStorageConsent = getLocalStorageConsent;
 window.toggleLocalStorageConsent = toggleLocalStorageConsent;
-window.useMyLocation = useMyLocation;
 window.calculateNatalOnboarding = calculateNatalOnboarding;
 function toggleSidebars() {
   const shell = document.querySelector(".app-shell");

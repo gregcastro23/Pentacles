@@ -266,7 +266,7 @@ function renderGameplayTab(container, chart, weights) {
             <span class="faucet-mech-val">35.0000 ESMS</span>
           </div>
           <div class="faucet-mech-row">
-            <span class="faucet-mech-name">The Crown Zenith (Celestial Apex, Zone 10):</span>
+            <span class="faucet-mech-name">The Crown (Celestial Apex):</span>
             <span class="faucet-mech-val highlight-gold">50.0000 ESMS</span>
           </div>
           <div class="faucet-mech-row">
@@ -313,7 +313,7 @@ function renderDecanTab(container, chart, weights) {
             <span class="faucet-mech-val">150.0000 ESMS × (Control / 500)</span>
           </div>
           <div class="faucet-mech-row">
-            <span class="faucet-mech-name">Crown Zenith Apex Dividend:</span>
+            <span class="faucet-mech-name">The Crown Apex Dividend:</span>
             <span class="faucet-mech-val">250.0000 ESMS × (Control / 500)</span>
           </div>
           <div class="faucet-mech-row">

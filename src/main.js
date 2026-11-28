@@ -1,4 +1,5 @@
 import './polyfill.js'
+import { zoneName } from './shared/zone-name.js'
 // ============================================================
 // Pentacles — ESM layer entry (bundled by Vite)
 // ============================================================
@@ -13,6 +14,8 @@ import './polyfill.js'
 // inline `onclick="fn()"` handlers and classic scripts can call it.
 
 import './ui/ui.css'
+import { openCardInspector } from './ui/card-inspector.js'
+import { bindCardInspection } from './ui/card-inspection-gesture.js'
 import { toast, confirmToast } from './ui/toast.js'
 import { initA11y } from './ui/a11y.js'
 import spacetime from './net/spacetime.js'
@@ -21,6 +24,15 @@ import { initAuth } from './net/auth.js'
 import { initAuthButton } from './net/auth-button.js'
 import duels from './net/duels.js'
 import register from './net/register.js'
+import { prepareNatal } from './onboarding/natal.js'
+import { createQuickStart } from './onboarding/quick-start.js'
+import { createDemoNavigation, validatePausedDemo } from './onboarding/demo-navigation.js'
+import './onboarding/demo-navigation.css'
+import { createZoneGuide } from './onboarding/zone-guide-view.js'
+import './onboarding/zone-guide.css'
+import { getDemoSession } from './alchm-chart/demo-session.js'
+import { practiceCardsForSetup, consentAwarePlayerStorage } from './onboarding/player-setup.js'
+import { createPlayerGuide } from './lib/agents/player-guide.ts'
 import deploy from './net/deploy.js'
 import { installDashboards } from './net/dashboards.js'
 import wallet from './web3/wallet.js'
@@ -44,7 +56,24 @@ import * as ratedAgents from './lib/agents/index.ts'
 import './alchm-chart/alchm-chart.css'
 
 const Pentacles = (window.Pentacles = window.Pentacles || {})
+Pentacles.zoneName = zoneName
 Pentacles.version = '0.2.0'
+let boardCardInspector=null
+window.openCardDetails=(cardId,trigger)=>{
+  const raw=window.state?.collection?.find(card=>String(card.card_id??card.cardId)===String(cardId))
+  if(!raw)return
+  window.cancelCardTouchDrag?.()
+  boardCardInspector?.destroy()
+  boardCardInspector=openCardInspector(raw,{trigger,onClose:()=>{boardCardInspector=null},actions:[
+    {label:'Manage card in My Pentacles',run:()=>window.openMyPentacles?.()},
+  ]})
+}
+Pentacles.openCardDetails=window.openCardDetails
+const stopBoardCardInspection=bindCardInspection(document,{
+  selector:'.web-card[data-card-id]',
+  onInspect:(_event,node)=>window.openCardDetails(node.getAttribute('data-card-id'),node),
+  onActivate:(_event,node)=>window.openCardDetails(node.getAttribute('data-card-id'),node),
+})
 Pentacles.historicalAgents = historicalAgents
 window.AlchmHistoricalAgents = historicalAgents
 Pentacles.ratedAgents = ratedAgents
@@ -53,7 +82,7 @@ Pentacles.mountPentacleVesselDemo = ratedAgents.mountPentacleVesselDemo
 window.mountPentacleVesselDemo = ratedAgents.mountPentacleVesselDemo
 let agentCourt = null
 let agentCourtOpening = false
-window.openAgentCourt = async () => {
+window.openAgentCourt = async ({ zoneId = window.state?.selectedZone, onClose } = {}) => {
   if (agentCourt || agentCourtOpening) return
   agentCourtOpening = true
   try {
@@ -61,8 +90,8 @@ window.openAgentCourt = async () => {
     agentCourt = openPentacleCourt({
       client: spacetime,
       faction: warMyFaction(),
-      zoneId: window.state?.selectedZone,
-      onClose: () => { agentCourt = null },
+      zoneId,
+      onClose: reason => { agentCourt = null; if(reason!=='navigate')onClose?.() },
     })
   } catch (error) {
     console.error('[Pentacles] Agent court failed to open', error)
@@ -102,6 +131,8 @@ Pentacles.duels = duels
 
 // Live player registration (create_player) wired into onboarding by app.js.
 Pentacles.register = register
+Pentacles.onboarding = { prepareNatal }
+Pentacles.restoreProfile = async (options) => (await import('./net/restore.js')).restoreProfileFromSpacetimeDB(spacetime, window.state, options)
 
 // Live card deploy (deploy_card) — drag an Active card onto a zone to push your
 // faction's control + garrison it. app.js routes zone-drops here when live.
@@ -189,13 +220,7 @@ async function openAlchmChart() {
         // "Add birth chart" CTA (natal empty state) → close chart, open onboarding.
         onRequestNatal: () => {
           closeAlchmChart()
-          const ob = document.getElementById('onboarding-overlay')
-          if (ob) {
-            ob.style.display = 'flex'
-            const s1 = document.getElementById('onboarding-step-1'), s2 = document.getElementById('onboarding-step-2')
-            if (s1) s1.style.display = 'flex'
-            if (s2) s2.style.display = 'none'
-          }
+          Pentacles.playerSetup?.open()
         },
       })
       Pentacles.chart.mount()
@@ -226,7 +251,10 @@ Pentacles.openChart = openAlchmChart
 
 // ── ✦ Faction War: the always-on planetary-agent war, in its own overlay ──
 const WAR_PLANETS = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto']
-let warInst = null, warEsc = null
+let warInst = null, warEsc = null, warReturnFocus = null, warOnClose = null
+let welcomeGuide = null, siteGuide = null
+let demoNavigation = null, pausedDemo = null
+let zoneGuide = null
 /** The local player's faction idx (0–9), or null — read from the classic app state. */
 function warMyFaction() {
   try {
@@ -268,11 +296,18 @@ async function warDeploy(cardId, zoneId) {
   } catch {}
   return { ok: true }
 }
-function openFactionWar(targetZoneId = null) {
+function openFactionWar(targetZoneId = null, opts = {}) {
+  if (!opts.practiceOnly && !opts.practiceTable && warInst?._meleeView?.instance?.table?.isPractice) parkDemoRound()
+  if (warEsc) document.removeEventListener('keydown', warEsc)
+  warReturnFocus = document.activeElement
+  warOnClose = opts.onClose || null
   let ov = document.getElementById('aw-overlay')
   if (!ov) {
     ov = document.createElement('div')
     ov.id = 'aw-overlay'
+    ov.setAttribute('role', 'dialog')
+    ov.setAttribute('aria-modal', 'true')
+    ov.setAttribute('aria-label', 'Pentacles rounds')
     const win = document.createElement('div'); win.className = 'aw-window'
     const close = document.createElement('button'); close.className = 'aw-window-close'; close.textContent = '✕'
     close.setAttribute('aria-label', 'Close'); close.onclick = closeFactionWar
@@ -284,6 +319,8 @@ function openFactionWar(targetZoneId = null) {
     if (warInst) warInst.destroy()
     const myIdent = (window.state && window.state.identity) || (spacetime && spacetime.identity) || null
     const initialZones = (window.state && Array.isArray(window.state.map)) ? window.state.map : null
+    const selectOpts = { autoOpenTable: opts.autoOpenTable !== false, ...opts }
+    const practiceProfile = opts.practiceProfile ?? Pentacles.playerSetup?.getProfile()
     warInst = FactionWar.create({
       el: document.getElementById('aw-host'),
       spacetime,
@@ -292,7 +329,20 @@ function openFactionWar(targetZoneId = null) {
       myFaction: warMyFaction(),
       myIdentity: myIdent,
       myCards: warActiveCards(),
+      practiceOnly: !!opts.practiceOnly,
+      practiceProfile,
+      practicePacing: 'watch',
+      practiceEntryUnits: opts.practiceEntryUnits ?? .25,
+      practiceCards: practiceProfile ? practiceCardsForSetup(practiceProfile) : undefined,
       hooks: {
+        onClose: closeFactionWar,
+        onExploreDemo: () => openDemoGuide(),
+        onZoneGuide: zoneId => openZoneGuide(zoneId),
+        onBrowseCourt: zoneId => navigateDemo('court', { zoneId }),
+        onTakePausedPractice:()=>{
+          if(!pausedDemo || pausedDemo.table.state==='Resolved' || pausedDemo.table.practiceSuspended)return null
+          const table=pausedDemo.table;validatePausedDemo(getDemoSession(),table);pausedDemo=null;return table
+        },
         // Drag a card onto a zone → deploy_card (control push + Defense garrison).
         onDeploy: (cardId, zoneId) => warDeploy(cardId, zoneId),
         onJoinQueue: async (zoneId) => {
@@ -323,8 +373,9 @@ function openFactionWar(targetZoneId = null) {
       },
     })
     warInst.mount()
-    if (targetZoneId !== null) {
-      warInst.selectZone(Number(targetZoneId), { autoOpenTable: true });
+    if (opts.practiceTable) warInst.showMeleeTable(opts.practiceTable)
+    else if (targetZoneId !== null) {
+      warInst.selectZone(Number(targetZoneId), selectOpts);
     }
     // Belt-and-suspenders initial paint if a one-shot read is available.
     if (spacetime && spacetime.isLive && spacetime.fetchTable) {
@@ -332,41 +383,227 @@ function openFactionWar(targetZoneId = null) {
       // `my_melee_hand` subscription (melee_hand itself is private). A late HTTP
       // snapshot must never overwrite the cards the socket already delivered.
       const WAR_TABLES = ['zone', 'player', 'agent_chart', 'melee_table', 'melee_seat', 'melee_queue', 'melee_play', 'melee_trick']
+      const openedWar = warInst
       Promise.all(WAR_TABLES.map((t) => spacetime.fetchTable(t).catch(() => [])))
         .then(([zones, players, agents, tables, seats, queue, plays, tricks]) => {
-          if (warInst) {
+          if (warInst === openedWar) {
             warInst.setData({ zones, players, agents, tables, seats, queue, plays, tricks });
             if (targetZoneId !== null) {
-              warInst.selectZone(Number(targetZoneId), { autoOpenTable: true });
+              // Avoid replacing an in-progress practice table if the user already started playing
+              const hasActivePractice = warInst._meleeView?.instance?.table?.isPractice &&
+                (warInst._meleeView.instance.table.plays?.length > 0 || selectOpts.practiceOnly || selectOpts.playImmediately || selectOpts.mode === 'play');
+              if (!hasActivePractice) {
+                warInst.selectZone(Number(targetZoneId), selectOpts);
+              }
             }
           }
         })
         .catch(() => {})
     }
   } catch (e) {
+    warInst?.destroy()
     console.error('[Pentacles] Faction War failed to mount', e)
+    if (opts.throwOnError) throw e
     if (window.toast) window.toast('Faction War failed to open — see console.', { type: 'error' })
-    return
+    return false
   }
   ov.classList.add('is-open')
   document.body.classList.add('alchm-open')
   ov.onclick = (e) => { if (e.target === ov) closeFactionWar() }
-  warEsc = (e) => { if (e.key === 'Escape') closeFactionWar() }
+  warEsc = (e) => {
+    if (e.defaultPrevented || document.querySelector('dialog[open]')) return
+    if (e.key === 'Escape') { e.preventDefault(); closeFactionWar(); return }
+    if (e.key === 'Tab') {
+      const focusScope = ov.querySelector('.aw-pop:not([hidden])') || ov
+      const focusable = [...focusScope.querySelectorAll('button:not([disabled]), [href], input, select, [tabindex="0"]')]
+        .filter(el => el.getClientRects().length && !el.closest('[inert]'))
+      const first = focusable[0], last = focusable.at(-1)
+      if (first && e.shiftKey && (document.activeElement === first || !focusScope.contains(document.activeElement))) { e.preventDefault(); last.focus() }
+      else if (first && !e.shiftKey && (document.activeElement === last || !focusScope.contains(document.activeElement))) { e.preventDefault(); first.focus() }
+    }
+  }
   document.addEventListener('keydown', warEsc)
+  ov.querySelector('.mt-hand-card.is-playable, .aw-window-close')?.focus()
+  return true
 }
-function closeFactionWar() {
+function closeFactionWar({ returnToSetup = true } = {}) {
   const ov = document.getElementById('aw-overlay')
   if (ov) ov.classList.remove('is-open')
   document.body.classList.remove('alchm-open')
   if (warInst) { try { warInst.destroy() } catch {} warInst = null }
   if (warEsc) { document.removeEventListener('keydown', warEsc); warEsc = null }
+  const onClose = warOnClose; warOnClose = null
+  if (returnToSetup) onClose?.()
+  if (warReturnFocus?.isConnected && warReturnFocus.getClientRects().length && !document.querySelector('dialog[open]')) warReturnFocus.focus?.()
+  warReturnFocus = null
 }
+function resolveDefaultRoundZone(zoneId) {
+  if (zoneId !== null && zoneId !== undefined && Number.isFinite(Number(zoneId))) {
+    return Number(zoneId)
+  }
+  if (typeof window.Pentacles?.preferredRoundZone === 'function') {
+    const pref = window.Pentacles.preferredRoundZone()
+    if (pref !== null && pref !== undefined && Number.isFinite(Number(pref))) return Number(pref)
+  }
+  if (window.state && window.state.selectedZone != null) {
+    return Number(window.state.selectedZone)
+  }
+  return 0
+}
+function openLiveRound(zoneId = null, opts = {}) {
+  const zId = resolveDefaultRoundZone(zoneId)
+  openFactionWar(zId, { autoOpenTable: opts.autoOpenTable !== false, mode: opts.mode || 'watch', ...opts })
+}
+function quickJoinZoneRound(zoneId = null, opts = {}) {
+  const zId = resolveDefaultRoundZone(zoneId)
+  openFactionWar(zId, {
+    autoOpenTable: true,
+    playImmediately: opts.playImmediately !== false,
+    mode: opts.mode || 'play',
+    queueForLive: opts.queueForLive === true,
+    ...opts,
+  })
+}
+function openPracticeRound(zoneId = null, { fromWelcome = false, profile, entryUnits = .25 } = {}) {
+  if (pausedDemo && pausedDemo.table.state!=='Resolved' && !pausedDemo.table.practiceSuspended) return resumeDemoRound()
+  if (pausedDemo?.table.practiceSuspended) getDemoSession().cancelRound(pausedDemo.table)
+  pausedDemo = null
+  const welcome = fromWelcome ? document.getElementById('onboarding-overlay') : null
+  const opened = openFactionWar(resolveDefaultRoundZone(zoneId), {
+    practiceOnly: true,
+    practiceProfile: profile,
+    practiceEntryUnits: entryUnits,
+    throwOnError: fromWelcome,
+    onClose: welcome ? () => Pentacles.playerSetup?.open() : null,
+  })
+  if (opened && welcome) welcome.style.display = 'none'
+  return opened
+}
+window.openPracticeRound = openPracticeRound
+function explorePentaclesMap() {
+  parkDemoRound()
+  const welcome = document.getElementById('onboarding-overlay')
+  if (welcome) welcome.style.display = 'none'
+  window.renderAll?.()
+  window.switchMobileView?.('map')
+  requestAnimationFrame(() => {
+    const rounds = document.getElementById('live-rounds-access-bar')
+    rounds?.setAttribute('tabindex', '-1')
+    rounds?.focus()
+  })
+}
+window.explorePentaclesMap = explorePentaclesMap
+
+/** Release rendering/subscriptions while retaining the exact funded deal in memory. */
+function parkDemoRound() {
+  const view=warInst?._meleeView?.instance
+  const table=warInst?.releasePracticeRound()
+  if (table) pausedDemo={table,profile:warInst.opts.practiceProfile,pace:view?._agentPace,onClose:warOnClose}
+  if (warInst) closeFactionWar({returnToSetup:false})
+}
+function resumeDemoRound() {
+  if (!pausedDemo) return false
+  const saved=pausedDemo
+  if (saved.table.state!=='Resolved') validatePausedDemo(getDemoSession(),saved.table)
+  closeDemoViews()
+  const opened=openFactionWar(saved.table.zoneId,{practiceOnly:true,practiceTable:saved.table,practiceProfile:saved.profile,
+    onClose:saved.onClose || (()=>Pentacles.playerSetup?.open()),throwOnError:true})
+  if (opened) {
+    pausedDemo=null
+    warInst?._meleeView?.instance?.setPracticeAgentPace(saved.pace || 'watch')
+    const welcome=document.getElementById('onboarding-overlay');if(welcome)welcome.style.display='none'
+  }
+  return opened
+}
+function closeDemoViews() {
+  if(agentCourt)agentCourt.destroy('navigate')
+  closeAlchmChart()
+  closeMyPentacles({immediate:true})
+  for(const [id,close] of [['star-dex-overlay',window.closeStarDex],['agent-page',window.closeAgentPage],
+    ['faction-page-overlay',window.closeFactionPage],['meld-map-modal',window.MeldMapUI?.close],['pv-overlay',closeVesselDrawer]]) {
+    const node=document.getElementById(id)
+    if(node && node.style.display!=='none' && (node.classList.contains('is-open') || node.getClientRects().length))close?.()
+  }
+  for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close()
+  const welcome=document.getElementById('onboarding-overlay');if(welcome)welcome.style.display='none'
+}
+function openDemoGuide(trigger) {
+  // Capture edits made on setup before browsing; an incomplete birth form stays editable.
+  if(document.getElementById('onboarding-overlay')?.style.display!=='none') {
+    try{Pentacles.playerSetup?.prepare()}catch{}
+  }
+  demoNavigation?.open(trigger)
+}
+async function navigateDemo(destination,{zoneId}={}) {
+  const selectedZone=zoneId ?? pausedDemo?.table.zoneId ?? resolveDefaultRoundZone()
+  parkDemoRound();closeDemoViews()
+  switch(destination) {
+    case 'map': explorePentaclesMap();break
+    case 'zones': openZoneGuide(selectedZone);break
+    case 'player': Pentacles.playerSetup?.open();break
+    case 'pentacles': openMyPentacles({demo:true});break
+    case 'court': await window.openAgentCourt({zoneId:selectedZone,onClose:()=>openDemoGuide()});break
+    case 'matches':
+      explorePentaclesMap()
+      if(!Pentacles.boardAvatars)throw new Error('Match history is still loading. Your demo is paused; try again in a moment.')
+      Pentacles.boardAvatars.showMatchReview();break
+    case 'chart': await openAlchmChart();break
+    case 'stars': if(!window.openStarDex)throw new Error('Star-Dex is still loading. Please try again.');window.openStarDex();break
+    case 'melds': if(!window.MeldMapUI)throw new Error('Meld Map is still loading. Please try again.');window.MeldMapUI.open();break
+    case 'pools':
+      window.renderAll?.();window.switchMobileView?.('hand');window.switchTab?.('tab-pools')
+      document.getElementById('tabbtn-tab-pools')?.focus();break
+    case 'live': openFactionWar(selectedZone,{autoOpenTable:true,mode:'watch'});break
+    case 'tutorial':
+      siteGuide ??= createPlayerGuide({onPractice:()=>pausedDemo?.table.state!=='Resolved' && pausedDemo ? resumeDemoRound() : Pentacles.playerSetup?.open(),
+        onReview:()=>navigateDemo('matches'),onZones:zone=>openZoneGuide(zone)})
+      siteGuide.open();break
+    default: throw new Error('This demo destination is unavailable.')
+  }
+}
+function openZoneGuide(zoneId=resolveDefaultRoundZone()) {
+  parkDemoRound();closeDemoViews()
+  zoneGuide ??= createZoneGuide({client:spacetime,getFaction:warMyFaction,getIdentity:()=>window.state?.identity||spacetime.identity,
+    getPracticeRound:()=>pausedDemo?.table,onResume:resumeDemoRound,
+    onPractice:zone=>openPracticeRound(zone,{profile:Pentacles.playerSetup?.getProfile()}),
+    onWatch:(zone,tableId)=>openLiveRound(zone,{mode:'watch',tableId}),
+    onJoin:async zone=>{
+      if(!spacetime.isLive)throw new Error('Reconnect before joining a live deal.')
+      await spacetime.callReducer('join_melee_queue',[zone])
+      toast(`Queued for the next eligible deal in ${zoneName(zone)}. You can watch while you wait.`,{type:'success'})
+      openFactionWar(zone,{autoOpenTable:true,mode:'watch'})
+    },
+    onReview:async(zone,tableId)=>{
+      explorePentaclesMap()
+      if(!Pentacles.boardAvatars)throw new Error('Match history is loading. Try again in a moment.')
+      Pentacles.boardAvatars.showMatchReview('completed',zone)
+      if(tableId)await Pentacles.boardAvatars.showRecordedMatch(tableId)
+    },
+    onCourt:zone=>navigateDemo('court',{zoneId:zone}),
+    onSetup:()=>{Pentacles.playerSetup?.open();const live=document.querySelector('.ob-live-options');if(live)live.open=true;document.getElementById('ob-start-btn')?.focus()},
+  })
+  zoneGuide.open(zoneId)
+}
+window.openZoneGuide=openZoneGuide
+Pentacles.openZoneGuide=openZoneGuide
+function reviewDemoRecording(record) {
+  parkDemoRound();closeDemoViews()
+  const table=structuredClone(record.recording)
+  table.practiceReadOnly=true;table.isolatedPractice=true;table.demoSession=getDemoSession().snapshot()
+  return openFactionWar(table.zoneId,{practiceOnly:true,practiceTable:table,onClose:()=>openDemoGuide(),throwOnError:true})
+}
+window.openDemoGuide=openDemoGuide
+Pentacles.openDemoGuide=openDemoGuide
 window.openFactionWar = openFactionWar
 window.closeFactionWar = closeFactionWar
 window.openMeleeManifold = openFactionWar
 window.closeMeleeManifold = closeFactionWar
+window.openLiveRound = openLiveRound
+window.quickJoinZoneRound = quickJoinZoneRound
 Pentacles.openWar = openFactionWar
 Pentacles.openMeleeManifold = openFactionWar
+Pentacles.openLiveRound = openLiveRound
+Pentacles.quickJoinZoneRound = quickJoinZoneRound
 
 // ── ✦ Planetary Faction Dossier Pages ──
 Pentacles.openFactionPage = (id) => (typeof window.openFactionPage === 'function' ? window.openFactionPage(id) : null)
@@ -378,7 +615,7 @@ let myPentaclesInst = null, myPentaclesEsc = null, myPentaclesCloseTimer = null
 function canTransitionDisplay() {
   return typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('transition-behavior: allow-discrete')
 }
-function openMyPentacles() {
+function openMyPentacles(options = {}) {
   let ov = document.getElementById('mp-overlay') || document.getElementById('mc-overlay')
   if (!ov) {
     ov = document.createElement('div')
@@ -401,6 +638,8 @@ function openMyPentacles() {
     const hostEl = document.getElementById('mp-host') || document.getElementById('mc-host')
     myPentaclesInst = MyPentacles.create({
       el: hostEl,
+      demoProfile: options.demo || !window.state?.player?.chart ? Pentacles.playerSetup?.getProfile() : undefined,
+      demoSession: getDemoSession(),
       hooks: {
         // "Tip the Scales" → carry the player into the live war board (deploy lives there).
         onTip: () => { closeMyPentacles({ immediate: true }); openFactionWar() },
@@ -413,13 +652,7 @@ function openMyPentacles() {
         // No chart yet → route to onboarding to forge one.
         onForge: () => {
           closeMyPentacles({ immediate: true })
-          const ob = document.getElementById('onboarding-overlay')
-          if (ob) {
-            ob.style.display = 'flex'
-            const s1 = document.getElementById('onboarding-step-1'), s2 = document.getElementById('onboarding-step-2')
-            if (s1) s1.style.display = 'flex'
-            if (s2) s2.style.display = 'none'
-          }
+          Pentacles.playerSetup?.open()
         },
       },
     })
@@ -579,6 +812,35 @@ document.addEventListener('keydown', (e) => {
 
 function boot() {
   initA11y()
+  Pentacles.playerSetup?.destroy()
+  let setupStorage
+  try { setupStorage = consentAwarePlayerStorage(localStorage, () => window.getLocalStorageConsent?.() !== false) } catch { setupStorage = null }
+  demoNavigation?.destroy()
+  demoNavigation=createDemoNavigation({
+    getProfile:()=>Pentacles.playerSetup?.getProfile(),getSession:()=>{
+      try{return getDemoSession().refresh()}catch{return getDemoSession().snapshot()}
+    },getRound:()=>pausedDemo?.table,
+    onBeforeOpen:()=>{parkDemoRound();closeDemoViews()},onNavigate:navigateDemo,onPlay:()=>navigateDemo('player'),
+    onResume:resumeDemoRound,onReview:reviewDemoRecording,
+    onEnd:()=>{if(pausedDemo)getDemoSession().cancelRound(pausedDemo.table,'Ended from demo guide');pausedDemo=null},
+  })
+  Pentacles.playerSetup = createQuickStart({
+    storage: setupStorage,
+    observer: acObserver,
+    savedPlayer: window.state?.player,
+    isBusy: () => !!window.onboardingPending,
+    demoSession: getDemoSession({storage:setupStorage}),
+    onPlay: (profile, entryUnits) => openPracticeRound(0, { fromWelcome:true,profile,entryUnits }),
+    getRound:()=>pausedDemo?.table,onResume:resumeDemoRound,onExplore:openDemoGuide,
+    onLearn: trigger => {
+      welcomeGuide ??= createPlayerGuide({ returnLabel:'Back to player setup',onPractice: () => Pentacles.playerSetup?.start(),onReview:()=>navigateDemo('matches'),onZones:zone=>openZoneGuide(zone) })
+      welcomeGuide.open(trigger)
+    },
+  })
+  if (new URL(window.location?.href ?? 'http://localhost/').searchParams.has('reviewMatch')) {
+    const welcome = document.getElementById('onboarding-overlay')
+    if (welcome) welcome.style.display = 'none'
+  } else Pentacles.playerSetup?.open()
   initNetBadge()
   initAuthButton()
   // Reveal the admin console entry only for the unlocked admin client.
@@ -659,6 +921,16 @@ if (document.readyState === 'complete') boot()
 else document.addEventListener('DOMContentLoaded', boot)
 
 if (import.meta.hot) import.meta.hot.dispose(() => {
+  stopBoardCardInspection()
+  boardCardInspector?.destroy()
+  zoneGuide?.destroy()
+  demoNavigation?.destroy()
+  if(pausedDemo)getDemoSession().cancelRound(pausedDemo.table,'Development reload')
+  pausedDemo=null
+  Pentacles.playerSetup?.destroy()
+  welcomeGuide?.destroy()
+  siteGuide?.destroy()
+  delete Pentacles.playerSetup
   Pentacles.boardAvatars?.destroy()
   delete Pentacles.boardAvatars
 })

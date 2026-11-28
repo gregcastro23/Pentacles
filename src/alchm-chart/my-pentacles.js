@@ -16,9 +16,10 @@
 import { h, clear } from "./dom.js";
 import { decanCard } from "./decans.js";
 import { SUIT_GLYPHS, SUIT_COLORS, SUIT_ART } from "./deck.js";
-import { normalizeTarotCard, SHIPPED_CARD_ART } from "./card-model.js";
+import { normalizeTarotCard } from "./card-model.js";
 import { categoricalChartAnalytics } from "./sign-character.js";
-import { getCard, kineticAlignment } from "../cards/index.js";
+import { openCardInspector } from "../ui/card-inspector.js";
+import { bindCardInspection } from "../ui/card-inspection-gesture.js";
 import { SACRED_STAT_KEYS } from "../lib/agents/rating-contract";
 import { CourtAudioSynth } from "../lib/agents/court-audio-synth";
 import { liveWalletSync } from "../lib/agents/live-wallet-sync";
@@ -31,6 +32,8 @@ import {
   levelMultiplier,
 } from "./seeker-stage/seeker-rating-telemetry.js";
 import { SeekerVesselStage } from "./seeker-stage/seeker-vessel-stage.js";
+import { practiceCardsForSetup } from "../onboarding/player-setup.js";
+import { buildCardInspection } from "../shared/card-inspection.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const PLANET_GLYPHS = ["☉", "☽", "☿", "♀", "♂", "♃", "♄", "♅", "♆", "♇"];
@@ -141,9 +144,8 @@ export class MyPentaclesInstance {
     this.dom = {};
     this.deckFilter = "all"; // all | active | defense | bench | majors | minors
     this.cardSearchQuery = "";
-    this.inspectedCard = null;
-    this.inspectorFlipped = false;
-    this.inspectorStatTab = "planetary12"; // planetary12 | sacred7
+    this._cardInspector = null;
+    this._cardInspectionStops = [];
 
     // 3-Zone Hermetic Observatory state
     this.leftTab = "observatory"; // observatory | natal
@@ -154,8 +156,6 @@ export class MyPentaclesInstance {
     this.mobileStatsExpanded = false;
     this.highlightedBodyIdx = null;
 
-    this._cardsData = null;
-    this._cardDefCache = new Map();
     this._telemetry = null;
     this._liveEsms = null;
     this._metricRefs = null;
@@ -163,6 +163,10 @@ export class MyPentaclesInstance {
     this._lastHoverCardId = null;
     this._lastBrushTs = 0;
     this._walletUnsub = null;
+    this._demoPreview = null;
+    this._demoPreviewHost = null;
+    this._demoPreviewVersion = 0;
+    this._destroyed = false;
 
     this._audioSynth = new CourtAudioSynth();
     this._spring = new SpringAnimator({
@@ -181,7 +185,7 @@ export class MyPentaclesInstance {
     this.el.appendChild(this.dom.root);
 
     // Subscribe to live cross-app Vessel ESMS updates while mounted
-    if (!this._walletUnsub && liveWalletSync && typeof liveWalletSync.onAgentSync === "function") {
+    if (!this.opts.demoProfile && !this._walletUnsub && liveWalletSync && typeof liveWalletSync.onAgentSync === "function") {
       this._walletUnsub = liveWalletSync.onAgentSync((_agentId, updatedPayload) => {
         if (updatedPayload?.esms) {
           this._liveEsms = updatedPayload.esms;
@@ -196,6 +200,8 @@ export class MyPentaclesInstance {
 
   /** Re-read the live GameState and render the 3-Zone Hermetic Observatory. */
   paint() {
+    this._clearCardInspections();
+    if (this.opts.demoProfile) { this._paintDemo(); return; }
     const st = this._stateOf();
     if (st && st.player && typeof st.ensureStarterDeck === "function") {
       st.ensureStarterDeck();
@@ -286,13 +292,99 @@ export class MyPentaclesInstance {
     this._spring.setTargets(this._telemetry.esmsDiamond, { immediate: !this._hasPaintedOnce });
     this._hasPaintedOnce = true;
 
-    // Render 3D flippable inspector modal on document.body if a card is open
-    this._cleanupInspector();
-    if (this.inspectedCard && typeof document !== "undefined" && document.body) {
-      this._inspectorEl = this._cardInspectorModal(this.inspectedCard, deck, collection);
-      this._inspectorEl.classList.add("alchm-pentacles", "alchm-codex");
-      document.body.appendChild(this._inspectorEl);
+
+  }
+
+  /** The saved practice player is a read-only view, separate from live ownership. */
+  _paintDemo() {
+    const root = this.dom.root;
+    if (!root || this._destroyed) return;
+    const profile = this.opts.demoProfile;
+    let cards;
+    try { cards = practiceCardsForSetup(profile); }
+    catch {
+      clear(root); root.className = 'mc-root';
+      root.appendChild(h('section', { class:'mc-empty' }, [
+        h('h2', { text:'Prepare your demo player' }),
+        h('p', { class:'mc-dim', text:'Choose your chart and vessel to see your training deck here.' }),
+        this.hooks.onForge ? h('button', { class:'mc-cta',text:'Customize player & vessel',onClick:() => this.hooks.onForge() }) : null,
+      ]));
+      return;
     }
+    let session;
+    try {
+      const source = this.opts.demoSession;
+      session = typeof source === 'function' ? source() : typeof source?.snapshot === 'function' ? source.snapshot() : source;
+    } catch { /* The saved profile remains inspectable if its wallet cannot be read. */ }
+    const faction = planetIdxOf(profile.faction);
+    const amount = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value.toFixed(4) : '—';
+    const sourceLabel = profile.chartSource === 'birth' ? 'Your birth chart' : 'Captured moment chart';
+    root.className = 'mc-root mc-demo-root';
+    Object.assign(root.style, { height:'100%',overflowY:'auto',boxSizing:'border-box',minWidth:'0' });
+    clear(root);
+    root.appendChild(h('header', { class:'mc-header' }, [
+      h('div', { class:'mc-head-id' }, [
+        h('p', { class:'mc-section-label',text:'My Pentacles · Demo player' }),
+        h('h2', { class:'mc-handle',style:{overflowWrap:'anywhere'},text:profile.handle }),
+        h('p', { class:'mc-dim',text:`${PLANET_GLYPHS[faction]} ${PLANET_NAMES[faction]} · ${sourceLabel}` }),
+      ]),
+      this.hooks.onForge ? h('button', { class:'mc-cta',text:'Customize player & vessel',onClick:() => this.hooks.onForge() }) : null,
+    ]));
+    root.appendChild(h('p', { class:'mc-dim',text:'Your vessel, chart, and generated training cards carry into the melee demo. Demo balances stay separate from live resources; these cards are for practice.' }));
+    const overview = h('div', { style:{display:'grid',gridTemplateColumns:'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',gap:'16px',minWidth:'0'} });
+    const avatar = h('section', { class:'mc-panel', 'aria-label':`Your demo vessel · ${profile.handle}`,style:{minWidth:'0'} }, [
+      h('h3', { class:'mc-section-label',text:'Your astral vessel' }),
+    ]);
+    if (!this._demoPreviewHost) {
+      this._demoPreviewHost = h('div', { class:'mc-demo-avatar',style:{height:'320px',width:'100%',position:'relative'},'aria-label':`3D demo avatar of ${profile.handle}` });
+      const version = ++this._demoPreviewVersion;
+      const load = this.opts.loadDemoPreview ?? (() => import('../onboarding/player-avatar.ts').then(module => module.PlayerAvatarPreview));
+      Promise.resolve().then(load).then(Preview => {
+        if (this._destroyed || version !== this._demoPreviewVersion) return;
+        this._demoPreview = new Preview(this._demoPreviewHost,this.opts.demoProfile);
+      }).catch(() => {
+        if (this._destroyed || version !== this._demoPreviewVersion) return;
+        this._demoPreviewHost.textContent = `${profile.handle}'s saved vessel is ready. The 3D preview is unavailable on this device.`;
+      });
+    } else this._demoPreview?.update(profile);
+    this._demoPreviewHost.setAttribute('aria-label',`3D demo avatar of ${profile.handle}`);
+    avatar.appendChild(this._demoPreviewHost);
+    avatar.appendChild(h('p', { class:'mc-dim',text:'Drag or use the arrow keys to turn your vessel.' }));
+    overview.appendChild(avatar);
+    const wallet = h('section', { class:'mc-panel','aria-label':'Your local demo wallet',style:{minWidth:'0'} }, [
+      h('h3', { class:'mc-section-label',text:'Demo wallet' }),
+      h('p', { text:`${amount(session ? session.economy?.pentacles ?? 0 : undefined)} Demo Pentacles` }),
+    ]);
+    const balances = h('dl', { style:{display:'grid',gridTemplateColumns:'1fr auto',gap:'10px'},'aria-label':'Demo E/S/M/S balances' });
+    for (const [axis,label] of Object.entries({essence:'Essence',spirit:'Spirit',matter:'Matter',substance:'Substance'})) {
+      balances.appendChild(h('dt', { text:label }));
+      balances.appendChild(h('dd', { style:{margin:'0'},text:amount(session?.balances?.[axis]) }));
+    }
+    wallet.appendChild(balances);
+    wallet.appendChild(h('p', { class:'mc-dim',text:session ? `${session.rounds?.length || 0} completed demo rounds recorded. Local training points have no cash value.` : 'The demo wallet is unavailable. Your saved chart and vessel are still shown.' }));
+    overview.appendChild(wallet); root.appendChild(overview);
+    const chart = this._chartSection(profile.chart);
+    chart.setAttribute('aria-label',sourceLabel);
+    chart.querySelector('.mc-section-label').textContent = `${sourceLabel} · Placements`;
+    if (profile.chartSource === 'moment') chart.querySelector('.mc-solar').textContent = 'Captured sky · no birth-time angles';
+    root.appendChild(chart);
+    const deck = h('section', { class:'mc-panel','aria-label':'Your generated training deck' }, [
+      h('h3', { class:'mc-section-label',text:`Training deck · ${cards.length} chart cards` }),
+      h('p', { class:'mc-dim',text:'The melee deals a twelve-card hand from your chart’s training pool, filling any shortfall with practice cards. Opening this deck does not change an active deal.' }),
+    ]);
+    const grid = h('div', { style:{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(110px, 1fr))',gap:'12px'} });
+    for (const raw of cards) {
+      const card = buildCardInspection(raw);
+      const art = card.artSrc;
+      const node = h('article', { class:'mc-demo-card','data-demo-card-id':String(raw.card_id),'data-card-id':String(raw.card_id),role:'button',tabindex:'0',
+        'aria-label':`Inspect ${card.title}`,title:'Click or hold to inspect card details',style:{minWidth:'0',cursor:'pointer'} }, [
+        art ? h('img', { src:art,alt:card.title,draggable:'false',loading:'lazy',style:{width:'100%',aspectRatio:'2 / 3',objectFit:'cover',borderRadius:'8px'} }) : null,
+        h('p', { style:{fontSize:'12px',overflowWrap:'anywhere'},text:`${card.title}${card.isInverted ? ' · inverted' : ''}` }),
+      ]);
+      this._cardInspectionStops.push(bindCardInspection(node, {onInspect:()=>this._openCardInspector(raw,node)}));
+      grid.appendChild(node);
+    }
+    deck.appendChild(grid); root.appendChild(deck);
   }
 
   // ── Zone 1 (Left): Identity, Centralized Rating, ESMS Diamond & Natal Dossier ──
@@ -1144,11 +1236,45 @@ export class MyPentaclesInstance {
     return true;
   }
 
+  _clearCardInspections() {
+    this._cardInspectionStops.splice(0).forEach(stop => stop());
+  }
+
   _cleanupInspector() {
-    if (this._inspectorEl && this._inspectorEl.parentNode) {
-      this._inspectorEl.parentNode.removeChild(this._inspectorEl);
+    const inspector = this._cardInspector;
+    this._cardInspector = null;
+    inspector?.destroy();
+  }
+
+  _openCardInspector(rawCard, trigger) {
+    this._cleanupInspector();
+    const actions = [];
+    // Training inspection must not read or alter the registered collection.
+    if (!this.opts.demoProfile) {
+      const state = this._stateOf();
+      const cardId = Number(rawCard.card_id ?? rawCard.cardId ?? rawCard.id);
+      const currentLoadout = (state?.deck || []).find(entry => Number(entry.card_id) === cardId)?.loadout || 'bench';
+      const equipped = state?.selectedCards instanceof Set && state.selectedCards.has(cardId);
+      const run = action => () => { this._cleanupInspector(); action(); };
+      actions.push({label:equipped ? 'Remove from siege triad' : 'Equip in siege triad',
+        run:run(()=>this._toggleSiegeCard(cardId))});
+      for (const [loadout,label] of [['active','Active hand'],['defense','Defense garrison'],['bench','Bench reserve']]) {
+        actions.push({label:currentLoadout===loadout ? `${label} · current` : `Move to ${label.toLowerCase()}`,
+          disabled:currentLoadout===loadout,run:run(()=>this._setCardLoadout(cardId,loadout))});
+      }
     }
-    this._inspectorEl = null;
+    const open = this.opts.openCardInspector || openCardInspector;
+    this._cardInspector = open(rawCard,{trigger,actions,onClose:()=>{
+      this._cardInspector=null;
+      if (!this._destroyed && !trigger?.isConnected) {
+        const id=String(rawCard.card_id ?? rawCard.cardId ?? rawCard.id);
+        const card=[...(this.dom.root?.querySelectorAll('[data-card-id]') || [])]
+          .find(node=>node.getAttribute('data-card-id')===id);
+        const target=card || this.dom.root;
+        if (target===this.dom.root) target?.setAttribute('tabindex','-1');
+        target?.focus({preventScroll:true});
+      }
+    }});
   }
 
   _copyCoordinates(player) {
@@ -1540,9 +1666,7 @@ export class MyPentaclesInstance {
         return;
       }
 
-      this.inspectedCard = rawCard;
-      this.inspectorFlipped = false;
-      this.paint();
+      this._openCardInspector(rawCard, node);
     };
 
     const quickActionBtn = h("button", {
@@ -1576,22 +1700,17 @@ export class MyPentaclesInstance {
 
     const ariaLabel = `${card.title}, ${card.subline}${card.attack !== null ? `, Attack ${card.attack}` : ""}${card.health !== null ? `, Health ${card.health}` : ""}`;
 
-    return h("div", {
+    const node = h("div", {
       class: cls,
       style: isMajor ? null : { borderColor: card.suitColor },
       role: "button",
       tabindex: "0",
+      "data-card-id": String(card.cardId),
       "aria-label": ariaLabel,
       onPointerenter: () => this._handleCardHover(rawCard, collection),
       onFocus: () => this._handleCardHover(rawCard, collection),
       onBlur: () => this._clearCardHover(),
-      onClick: handleCardPrimaryActivate,
-      onKeydown: (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          handleCardPrimaryActivate();
-        }
-      },
+      title: "Click or hold to inspect; use the labeled button to equip",
     }, [
       h("div", { class: "mc-card-top" }, [
         h("span", { class: "mc-card-rank-badge mc-dim", text: card.rankCorner }),
@@ -1616,283 +1735,10 @@ export class MyPentaclesInstance {
         quickActionBtn,
       ]),
     ]);
-  }
-
-  _getCardDefinition(suitKey, rank, isMajor) {
-    const suit = isMajor ? "major" : (suitKey || "wands");
-    const r = Number(rank !== undefined && rank !== null ? rank : 0);
-    const key = `${suit}:${r}`;
-    if (this._cardDefCache.has(key)) {
-      return this._cardDefCache.get(key);
-    }
-    const def = getCard(suit, r);
-    if (def) this._cardDefCache.set(key, def);
-    return def || null;
-  }
-
-  _getSkyTransit() {
-    const st = this._stateOf();
-    if (!st) return null;
-    if (st.ephemeris && Array.isArray(st.ephemeris)) {
-      const sun = st.ephemeris.find((e) => e.body === 0 || e.body === "Sun");
-      if (sun) {
-        return typeof sun.ra === "number" ? sun.ra : ((Number(sun.transiting_zone) || 0) % 12) * 30;
-      }
-    }
-    if (st.player?.chart) {
-      return (Number(st.player.chart.ascendant) || 0) / 60;
-    }
-    return 0;
-  }
-
-  _renderInspectorStatBars(cardDef, kineticScore) {
-    const isPlanetary = this.inspectorStatTab === "planetary12";
-    const axes = isPlanetary ? [
-      { k: "Solar Agency", v: cardDef.planetaryStats?.solarAgency || 50, col: "#e8b84b", g: "☉" },
-      { k: "Lunar Receptivity", v: cardDef.planetaryStats?.lunarReceptivity || 50, col: "#cbd0db", g: "☽" },
-      { k: "Mercurial Velocity", v: cardDef.planetaryStats?.mercurialVelocity || 50, col: "#9aa7c4", g: "☿" },
-      { k: "Venusian Coherence", v: cardDef.planetaryStats?.venusianCoherence || 50, col: "#d98fb0", g: "♀" },
-      { k: "Martial Impetus", v: cardDef.planetaryStats?.martialImpetus || 50, col: "#cf4d4d", g: "♂" },
-      { k: "Jovian Expansion", v: cardDef.planetaryStats?.jovianExpansion || 50, col: "#cf9a52", g: "♃" },
-      { k: "Saturnian Structure", v: cardDef.planetaryStats?.saturnianStructure || 50, col: "#9a937c", g: "♄" },
-      { k: "Chironic Adaptation", v: cardDef.planetaryStats?.chironicAdaptation || 50, col: "#40c057", g: "⚷" },
-      { k: "Uranian Surprisal", v: cardDef.planetaryStats?.uranianSurprisal || 50, col: "#5fb6c4", g: "♅" },
-      { k: "Neptunian Resonance", v: cardDef.planetaryStats?.neptunianResonance || 50, col: "#6470c8", g: "♆" },
-      { k: "Plutonic Integration", v: cardDef.planetaryStats?.plutonicIntegration || 50, col: "#8a6aa0", g: "♇" },
-      { k: "Kinetic Alignment", v: kineticScore, col: "#f1dba1", g: "⚡" },
-    ] : [
-      { k: "Power", v: cardDef.sacredStats?.power || 50, col: "#cf4d4d", g: "⚔" },
-      { k: "Resonance", v: cardDef.sacredStats?.resonance || 50, col: "#5fb6c4", g: "✦" },
-      { k: "Wisdom", v: cardDef.sacredStats?.wisdom || 50, col: "#e8b84b", g: "📜" },
-      { k: "Charisma", v: cardDef.sacredStats?.charisma || 50, col: "#d98fb0", g: "✨" },
-      { k: "Intuition", v: cardDef.sacredStats?.intuition || 50, col: "#6470c8", g: "👁" },
-      { k: "Adaptability", v: cardDef.sacredStats?.adaptability || 50, col: "#40c057", g: "🌀" },
-      { k: "Vitality", v: cardDef.sacredStats?.vitality || 50, col: "#cf9a52", g: "♥" },
-    ];
-
-    return h("div", { class: "mc-stat-bars" }, axes.map((a) => h("div", { class: "mc-stat-bar-row" }, [
-      h("span", { class: "mc-stat-bar-label", text: `${a.g} ${a.k}` }),
-      h("div", { class: "mc-stat-bar-track" }, [
-        h("div", { class: "mc-stat-bar-fill", style: { width: `${Math.min(100, Math.max(5, a.v))}%`, background: a.col } }),
-      ]),
-      h("span", { class: "mc-stat-bar-val", text: String(a.v) }),
-    ])));
-  }
-
-  _renderAffinityBadges(cardDef) {
-    const affinityVec = cardDef.planetaryAffinity || [];
-    return h("div", { class: "mc-affinity-section" }, [
-      h("div", { class: "mc-affinity-title", text: "✦ Planetary Dignity Affinities" }),
-      h("div", { class: "mc-affinity-grid" }, PLANET_NAMES.map((name, i) => {
-        const score = affinityVec[i] ?? 0;
-        const isDom = score >= 5;
-        const isExa = score === 4;
-        const cls = "mc-affinity-badge" + (isDom ? " is-domicile" : (isExa ? " is-exaltation" : ""));
-        return h("div", { class: cls, title: `${name}: +${score} dignity (${isDom ? "Domicile +5" : (isExa ? "Exaltation +4" : "Affinity")})` }, [
-          h("span", { class: "badge-glyph", style: { color: PLANET_COLORS[i] }, text: PLANET_GLYPHS[i] }),
-          h("span", { class: "badge-name", text: name }),
-          h("span", { class: "badge-score", text: score > 0 ? `+${score}` : "0" }),
-        ]);
-      })),
-    ]);
-  }
-
-  // ── Card Inspector Popover Modal (Preserves exact 3D Flipper Contract) ──
-  _cardInspectorModal(c, deck, _collection) {
-    const st = this._stateOf();
-    const card = normalizeTarotCard(c);
-    const isMajor = card.isMajor;
-    const currentLoadout = (deck.find((d) => Number(d.card_id) === Number(c.card_id)) || {}).loadout || "bench";
-    const isInSiege = st?.selectedCards instanceof Set && st.selectedCards.has(Number(c.card_id));
-    const cardDef = this._getCardDefinition(card.suitKey, card.rank, isMajor);
-    const transit = this._getSkyTransit();
-    const kineticScore = cardDef ? kineticAlignment(cardDef, transit) : 50;
-
-    const artKey = isMajor ? `major:${card.rank}` : `${card.suitKey}:${card.rank}`;
-    const specificArt = card.artAsset || (SHIPPED_CARD_ART[artKey] || null);
-    const artSrc = specificArt || null;
-
-    // --- FRONT SIDE: Maximized Tarot Card Art ---
-    const sigilFallback = h("div", { class: "mc-card-major-sigil", style: artSrc ? { display: "none" } : {} }, [
-      h("div", { class: "sigil-ring sigil-ring-outer", style: isMajor ? {} : { borderColor: `${card.suitColor}55` } }),
-      h("div", { class: "sigil-ring sigil-ring-inner", style: isMajor ? {} : { borderColor: `${card.suitColor}88` } }),
-      h("span", { class: "sigil-glyph", style: isMajor ? { color: card.planetColor } : { color: card.suitColor }, text: isMajor ? card.planetGlyph : card.suitGlyph }),
-    ]);
-    const frontImg = artSrc ? h("img", {
-      class: "mc-inspector-full-art",
-      src: artSrc,
-      alt: `${card.title} art`,
-      title: "Click to flip card and view stats",
-    }) : null;
-    if (frontImg) {
-      frontImg.onerror = () => {
-        frontImg.style.display = "none";
-        sigilFallback.style.display = "flex";
-      };
-    }
-
-    const frontSide = h("div", { class: "mc-inspector-side mc-inspector-side--front" }, [
-      h("button", {
-        class: "mc-inspector-close",
-        text: "✕",
-        "aria-label": "Close",
-        onClick: (e) => { e.stopPropagation(); this.inspectedCard = null; this.inspectorFlipped = false; this.paint(); },
-      }),
-      h("div", { class: "mc-inspector-front-header" }, [
-        isMajor
-          ? h("span", { class: "mc-inspector-glyph", style: { color: card.planetColor }, text: card.planetGlyph })
-          : (card.suitArtSrc
-              ? h("img", { class: "mc-inspector-suit-icon", src: card.suitArtSrc, alt: card.suitName })
-              : h("span", { class: "mc-inspector-glyph", style: { color: card.planetColor }, text: card.suitGlyph })),
-        h("div", { class: "mc-inspector-front-title-wrap" }, [
-          h("div", { class: "mc-inspector-title", text: card.title }),
-          h("div", { class: "mc-inspector-sub mc-dim", text: `${card.subline} · ${card.planetName} Ruled` }),
-        ]),
-      ]),
-      h("div", {
-        class: "mc-inspector-front-stage",
-        onClick: () => { this.inspectorFlipped = true; this.paint(); },
-        title: "Click to flip card to view stats and assign loadout",
-      }, [
-        h("div", { class: "mc-inspector-art-wrapper", style: "width:100%; height:100%; display:flex; align-items:center; justify-content:center; position:relative;" }, frontImg ? [frontImg, sigilFallback] : [sigilFallback]),
-      ]),
-      h("div", { class: "mc-inspector-front-footer" }, [
-        h("button", {
-          class: "mc-flip-btn",
-          onClick: (e) => { e.stopPropagation(); this.inspectorFlipped = true; this.paint(); },
-          title: "Flip card to view stats and assign loadout",
-        }, [
-          h("span", { class: "mc-flip-icon", text: "↺" }),
-          h("span", { text: "View Stats & Loadout" }),
-        ]),
-      ]),
-    ]);
-
-    // --- BACK SIDE: Comprehensive Card Stats & Controls ---
-    const backSide = h("div", { class: "mc-inspector-side mc-inspector-side--back" }, [
-      h("button", {
-        class: "mc-inspector-close",
-        text: "✕",
-        "aria-label": "Close",
-        onClick: (e) => { e.stopPropagation(); this.inspectedCard = null; this.inspectorFlipped = false; this.paint(); },
-      }),
-      h("div", { class: "mc-inspector-back-header" }, [
-        h("button", {
-          class: "mc-flip-back-btn",
-          onClick: () => { this.inspectorFlipped = false; this.paint(); },
-          title: "Flip back to card art",
-        }, [
-          h("span", { class: "mc-flip-icon", text: "↺" }),
-          h("span", { text: "View Card Art" }),
-        ]),
-        h("div", { class: "mc-inspector-back-title-wrap" }, [
-          isMajor
-            ? h("span", { class: "mc-inspector-glyph", style: { color: card.planetColor }, text: card.planetGlyph })
-            : h("span", { class: "mc-inspector-glyph", style: { color: card.planetColor }, text: card.suitGlyph }),
-          h("span", { class: "mc-inspector-back-title", text: card.title }),
-        ]),
-      ]),
-      h("div", { class: "mc-inspector-back-body" }, [
-        cardDef ? h("div", { class: "mc-transit-resonance" }, [
-          h("div", { class: "mc-transit-resonance-label" }, [
-            h("span", { text: "⚡" }),
-            h("span", { text: "Celestial Transit Resonance" }),
-          ]),
-          h("div", { class: "mc-transit-resonance-score", text: `${kineticScore}% · ${kineticScore >= 80 ? "Harmonious Peak" : (kineticScore >= 60 ? "Resonant" : "Attuned")}` }),
-        ]) : null,
-
-        cardDef ? h("div", { class: "mc-inspector-tabs" }, [
-          h("button", {
-            class: "mc-inspector-tab" + (this.inspectorStatTab === "planetary12" ? " is-active" : ""),
-            text: "✦ Planetary 12",
-            onClick: () => { this.inspectorStatTab = "planetary12"; this.paint(); },
-          }),
-          h("button", {
-            class: "mc-inspector-tab" + (this.inspectorStatTab === "sacred7" ? " is-active" : ""),
-            text: "⬡ Sacred 7",
-            onClick: () => { this.inspectorStatTab = "sacred7"; this.paint(); },
-          }),
-        ]) : null,
-
-        cardDef ? this._renderInspectorStatBars(cardDef, kineticScore) : null,
-        cardDef ? this._renderAffinityBadges(cardDef) : null,
-
-        h("div", { class: "mc-inspector-stats-grid" }, [
-          h("div", { class: "mc-inspector-stat" }, [
-            h("span", { class: "mc-stat-k mc-dim", text: "Attack Power" }),
-            h("span", { class: "mc-stat-v", text: `⚔ ${c.attack || 0}` }),
-          ]),
-          h("div", { class: "mc-inspector-stat" }, [
-            h("span", { class: "mc-stat-k mc-dim", text: "Health / Vitality" }),
-            h("span", { class: "mc-stat-v", text: `♥ ${c.health || 0}` }),
-          ]),
-          h("div", { class: "mc-inspector-stat" }, [
-            h("span", { class: "mc-stat-k mc-dim", text: "Defense Armour" }),
-            h("span", { class: "mc-stat-v", text: `🛡 ${c.armour || 0}` }),
-          ]),
-          h("div", { class: "mc-inspector-stat" }, [
-            h("span", { class: "mc-stat-k mc-dim", text: "Arcana Level" }),
-            h("span", { class: "mc-stat-v", text: `Lv ${c.level || 1}` }),
-          ]),
-        ]),
-
-        h("div", { class: "mc-inspector-lore mc-dim" }, [
-          h("p", {
-            text: isMajor
-              ? `Archetypal vector aligned with ${PLANET_NAMES[c.source_body] || "the Cosmos"}. Holds sovereign priority over minor suits in battle tricks.`
-              : `Astrological minor arcana pip derived from natal decan degrees. Imbued with tile letter '${c.letter || "✦"}' for word duel synthesis.`,
-          }),
-        ]),
-
-        h("div", { class: "mc-inspector-loadout-section" }, [
-          h("div", { class: "mc-inspector-loadout-label", text: "Assign Card Loadout Slot:" }),
-          h("div", { class: "mc-inspector-loadout-buttons" }, [
-            h("button", {
-              class: "mc-loadout-btn siege-btn" + (isInSiege ? " is-current" : ""),
-              text: isInSiege ? "✓ Equipped in 3-Card Siege Triad (Click to Unslot)" : "✦ Equip in 3-Card Siege Triad",
-              onClick: () => {
-                this.inspectedCard = null;
-                this.inspectorFlipped = false;
-                this._toggleSiegeCard(c.card_id);
-              },
-            }),
-            h("button", {
-              class: "mc-loadout-btn active-btn" + (currentLoadout === "active" ? " is-current" : ""),
-              text: currentLoadout === "active" ? "✓ Active Hand (In Battle)" : "⚔ Set to Active Hand (Max 8)",
-              onClick: () => this._setCardLoadout(c.card_id, "active"),
-            }),
-            h("button", {
-              class: "mc-loadout-btn defense-btn" + (currentLoadout === "defense" ? " is-current" : ""),
-              text: currentLoadout === "defense" ? "✓ Defense Garrison" : "🛡 Set to Defense Garrison",
-              onClick: () => this._setCardLoadout(c.card_id, "defense"),
-            }),
-            h("button", {
-              class: "mc-loadout-btn bench-btn" + (currentLoadout === "bench" ? " is-current" : ""),
-              text: currentLoadout === "bench" ? "✓ In Bench Reserve" : "📦 Move to Bench Reserve",
-              onClick: () => this._setCardLoadout(c.card_id, "bench"),
-            }),
-          ]),
-        ]),
-      ]),
-    ]);
-
-    return h("div", {
-      class: "mc-inspector-overlay",
-      onClick: (e) => {
-        if (e.target.classList.contains("mc-inspector-overlay")) {
-          this.inspectedCard = null;
-          this.inspectorFlipped = false;
-          this.paint();
-        }
-      },
-    }, [
-      h("div", { class: "mc-inspector-flipper-container" }, [
-        h("div", { class: "mc-inspector-flipper" + (this.inspectorFlipped ? " is-flipped" : "") }, [
-          frontSide,
-          backSide,
-        ]),
-      ]),
-    ]);
+    this._cardInspectionStops.push(bindCardInspection(node, {
+      onInspect:()=>this._openCardInspector(rawCard,node),onActivate:handleCardPrimaryActivate,
+    }));
+    return node;
   }
 
   _setCardLoadout(cardId, newLoadout) {
@@ -1964,7 +1810,6 @@ export class MyPentaclesInstance {
       window.toast(`${title} assigned to ${newLoadout.toUpperCase()} loadout.`, { type: "success" });
     }
 
-    this.inspectedCard = null;
     if (this.dom.root) {
       this.paint();
     }
@@ -2046,7 +1891,11 @@ export class MyPentaclesInstance {
   }
 
   destroy() {
+    this._destroyed = true;
+    this._demoPreviewVersion++;
+    this._demoPreview?.destroy(); this._demoPreview = null; this._demoPreviewHost = null;
     this._cleanupInspector();
+    this._clearCardInspections();
     if (this._walletUnsub) {
       try { this._walletUnsub(); } catch {}
       this._walletUnsub = null;

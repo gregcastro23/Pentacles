@@ -1,3 +1,5 @@
+import { zoneName } from '../shared/zone-name.js';
+export { zoneName };
 /* ============================================================
    Faction War — pure model (DOM-free, testable)
    ============================================================
@@ -16,7 +18,7 @@ export { canAccessZone, accessRefusalReason };
 
 export const PLANET_NAMES = ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"];
 export const ZONE_KIND_WEIGHT = { house: 1, spire: 2, crown: 3 };
-const ROMAN = ["I", "II", "III", "IV", "V"];
+
 const CONTESTED_BELOW = 200; // owned but a weak hold → flaggable as contested
 const CONTROL_MAX = 1000;
 const EVENT_DELTA = 60; // control swing per snapshot worth a ticker line
@@ -69,13 +71,6 @@ export function zoneKindOf(idOrZone) {
   }
   const id = Number(idOrZone);
   return id <= 4 ? "house" : id <= 9 ? "spire" : "crown";
-}
-
-export function zoneName(id) {
-  const n = Number(id);
-  if (n <= 4) return `House ${ROMAN[n]}`;
-  if (n <= 9) return `Spire ${ROMAN[n - 5]}`;
-  return "The Crown";
 }
 
 /** Normalize an owner/faction value ("Jupiter" | "jupiter" | 5 | { some: { uranus: {} } } | null) → idx 0–9 | null. */
@@ -136,9 +131,28 @@ export function planetIdx(v, names = PLANET_NAMES) {
   return i >= 0 ? i : null;
 }
 
-/** Parse SpacetimeDB timestamp (microseconds / millis / Date string) → milliseconds. */
+/** Parse SpacetimeDB enum tag from string, { tag: "Variant" }, { Variant: [] }, or { some: ... }. */
+export function enumTag(val, fallback = null) {
+  if (val == null) return fallback;
+  if (typeof val === "string") return val;
+  if (typeof val === "object") {
+    if ("none" in val || "None" in val) return fallback;
+    if ("some" in val) return enumTag(val.some, fallback);
+    if ("Some" in val) return enumTag(val.Some, fallback);
+    if (typeof val.tag === "string") return val.tag;
+    const keys = Object.keys(val);
+    if (keys.length === 1) return keys[0];
+  }
+  return fallback;
+}
+
+/** Parse SpacetimeDB timestamp (microseconds / millis / Date string / SATS-JSON object) → milliseconds. */
 export function parseTimestampMs(ts) {
   if (ts == null) return null;
+  if (typeof ts === "bigint") {
+    const n = Number(ts);
+    return n > 1e14 ? Math.round(n / 1000) : n;
+  }
   if (typeof ts === "number") {
     // If > 1e14 it's microseconds (SpacetimeDB format)
     return ts > 1e14 ? Math.round(ts / 1000) : ts;
@@ -149,7 +163,14 @@ export function parseTimestampMs(ts) {
     const parsed = Date.parse(ts);
     return isNaN(parsed) ? null : parsed;
   }
-  if (typeof ts === "object" && ts.toMillis) return ts.toMillis();
+  if (typeof ts === "object") {
+    if ("none" in ts || "None" in ts) return null;
+    if ("some" in ts) return parseTimestampMs(ts.some);
+    if ("Some" in ts) return parseTimestampMs(ts.Some);
+    if (typeof ts.toMillis === "function") return Number(ts.toMillis());
+    const micros = ts.__timestamp_micros_since_unix_epoch__ ?? ts.microsSinceUnixEpoch;
+    if (micros != null) return parseTimestampMs(micros);
+  }
   return null;
 }
 
@@ -358,7 +379,7 @@ export function buildTables(
       cardId: Number(p.card_id),
       isMajor: Boolean(p.is_major),
       rank: Number(p.rank),
-      suit: p.suit ? String(p.suit).toLowerCase() : "wands",
+      suit: String(enumTag(p.suit, "wands")).toLowerCase(),
       playedAt: parseTimestampMs(p.played_at),
     });
   }
@@ -374,7 +395,7 @@ export function buildTables(
       // The engine expects snake_case card shapes; keep them wire-identical so a
       // dealt card can be handed straight to getLegalMoves.
       card_id: Number(hRow.card_id),
-      suit: hRow.suit ? String(hRow.suit).toLowerCase() : "wands",
+      suit: String(enumTag(hRow.suit, "wands")).toLowerCase(),
       rank: Number(hRow.rank),
       is_major: Boolean(hRow.is_major),
       inverted: Boolean(hRow.inverted),
@@ -386,15 +407,18 @@ export function buildTables(
   for (const tr of meleeTrickRows || []) {
     const tid = Number(tr.table_id);
     if (!tricksByTable[tid]) tricksByTable[tid] = [];
+    const rawLed = enumTag(tr.led_suit, null);
     tricksByTable[tid].push({
       trickId: Number(tr.trick_id),
       tableId: tid,
       trickNumber: Number(tr.trick_number),
       leaderSeat: Number(tr.leader_seat),
-      ledSuit: tr.led_suit ? String(tr.led_suit).toLowerCase() : null,
+      ledSuit: rawLed ? String(rawLed).toLowerCase() : null,
       winnerSeat: Number(tr.winner_seat),
       counters: Number(tr.counters || 0),
-      excuseSeat: tr.excuse_seat == null ? null : Number(tr.excuse_seat),
+      excuseSeat: tr.excuse_seat == null || (typeof tr.excuse_seat === "object" && ("none" in tr.excuse_seat || "None" in tr.excuse_seat))
+        ? null
+        : Number(tr.excuse_seat?.some ?? tr.excuse_seat?.Some ?? tr.excuse_seat),
       resolvedAt: parseTimestampMs(tr.resolved_at),
     });
   }
@@ -402,6 +426,7 @@ export function buildTables(
   const tables = [];
   const byId = {};
   const byZone = {};
+  const activeByZone = {};
 
   for (const t of meleeTableRows || []) {
     const tableId = Number(t.table_id);
@@ -436,7 +461,7 @@ export function buildTables(
     const leaderSeat = lastTrick ? lastTrick.winnerSeat : seats.length ? seats[0].seatId : null;
     const turnSeat = deriveTurnSeat(seats, leaderSeat, trickPlays);
 
-    const stateStr = typeof t.state === "string" ? t.state : Object.keys(t.state || {})[0] || "Mustering";
+    const stateStr = enumTag(t.state, "Mustering");
     const hasHuman = seats.some((s) => s.isHuman);
     const openedAt = parseTimestampMs(t.opened_at);
     const resolvedAt = parseTimestampMs(t.resolved_at);
@@ -445,7 +470,7 @@ export function buildTables(
       tableId,
       zoneId,
       roundIndex: Number(t.round_index || 0),
-      trumpSuit: t.trump_suit ? String(t.trump_suit).toLowerCase() : "wands",
+      trumpSuit: String(enumTag(t.trump_suit, "wands")).toLowerCase(),
       state: stateStr,
       seatCount: Number(t.seat_count || seats.length),
       openedAt,
@@ -466,13 +491,27 @@ export function buildTables(
     tables.push(model);
     byId[tableId] = model;
 
-    // Latest table per zone
-    if (!byZone[zoneId] || byZone[zoneId].roundIndex < model.roundIndex || byZone[zoneId].tableId < model.tableId) {
+    // Latest table per zone (prefer active unresolved table over settled when both exist)
+    const prevZoneTable = byZone[zoneId];
+    const isModelActive = model.state !== "Resolved";
+    const isPrevActive = prevZoneTable && prevZoneTable.state !== "Resolved";
+    if (
+      !prevZoneTable ||
+      (isModelActive && !isPrevActive) ||
+      (isModelActive === isPrevActive && (prevZoneTable.roundIndex < model.roundIndex || prevZoneTable.tableId < model.tableId))
+    ) {
       byZone[zoneId] = model;
+    }
+
+    if (
+      isModelActive &&
+      (!activeByZone[zoneId] || activeByZone[zoneId].roundIndex < model.roundIndex || activeByZone[zoneId].tableId < model.tableId)
+    ) {
+      activeByZone[zoneId] = model;
     }
   }
 
-  return { tables, byId, byZone };
+  return { tables, byId, byZone, activeByZone };
 }
 
 /** Tricks in a melee. Mirrors `melee::TOTAL_TRICKS`. */
@@ -500,65 +539,24 @@ export function deriveTurnSeat(seats, leaderSeat, trickPlays) {
   return null;
 }
 
-/**
- * Calculates current round phase and seconds remaining from table timestamps.
- * 
- * Cadence:
- *   - Agent-only (60s round):
- *       0–10s: Muster
- *      10–15s: Seating
- *      15–55s: Play
- *      55–60s: Resolve
- *   - Human-seated (120s round):
- *       0–10s: Muster
- *      10–15s: Seating
- *      15–115s: Play
- *     115–120s: Resolve
- */
-export function roundClock(table, nowMs = Date.now(), roundDurationMs = 60000, humanRoundDurationMs = 120000) {
-  if (!table || !table.openedAt) {
-    return { phase: "idle", secondsRemaining: 0, elapsedSeconds: 0, totalDuration: 0, progressPct: 0 };
+/** The server grants each human turn 45 seconds. This is an estimate from
+ * public timestamps, not a scheduled round end; zero waits for server advance. */
+export function roundClock(table, nowMs = Date.now()) {
+  const empty = { phase: "idle", secondsRemaining: null, elapsedSeconds: 0, totalDuration: 0, progressPct: 0, label: 'Awaiting server' };
+  if (!table || !table.openedAt) return empty;
+  if (String(table.state).toLowerCase() === 'resolved' || table.resolvedAt != null) {
+    return { ...empty, phase: 'resolved', secondsRemaining: 0, progressPct: 100, label: 'SETTLED',
+      elapsedSeconds: Math.max(0, Math.round(((table.resolvedAt || nowMs) - table.openedAt) / 1000)) };
   }
-
-  const isResolved = String(table.state).toLowerCase() === "resolved" || table.resolvedAt != null;
-  const totalMs = table.hasHuman ? humanRoundDurationMs : roundDurationMs;
-  const totalSec = Math.round(totalMs / 1000);
-
-  if (isResolved) {
-    const elapsed = Math.round(((table.resolvedAt || nowMs) - table.openedAt) / 1000);
-    return {
-      phase: "resolved",
-      secondsRemaining: 0,
-      elapsedSeconds: Math.max(0, elapsed),
-      totalDuration: totalSec,
-      progressPct: 100,
-    };
-  }
-
-  const elapsedMs = Math.max(0, nowMs - table.openedAt);
-  const elapsedSec = Math.floor(elapsedMs / 1000);
-  const remainingMs = Math.max(0, totalMs - elapsedMs);
-  const secondsRemaining = Math.ceil(remainingMs / 1000);
-  const progressPct = Math.min(100, Math.round((elapsedMs / totalMs) * 100));
-
-  let phase = "muster";
-  if (elapsedSec < 10) {
-    phase = "muster";
-  } else if (elapsedSec < 15) {
-    phase = "seating";
-  } else if (elapsedSec < (totalSec - 5)) {
-    phase = "play";
-  } else {
-    phase = "resolve";
-  }
-
-  return {
-    phase,
-    secondsRemaining,
-    elapsedSeconds: elapsedSec,
-    totalDuration: totalSec,
-    progressPct,
-  };
+  if (String(table.state).toLowerCase() === 'mustering') return { ...empty, phase: 'muster', label: 'Awaiting deal' };
+  const seat = table.seats?.find(s => s.seatId === table.turnSeat);
+  if (!seat?.isHuman) return { ...empty, phase: 'play', label: 'Awaiting server play' };
+  const since = table.trickPlays?.at(-1)?.playedAt || table.tricks?.at(-1)?.resolvedAt || table.openedAt;
+  const elapsedMs = Math.max(0, nowMs - since);
+  const secondsRemaining = Math.max(0, Math.ceil((45000 - elapsedMs) / 1000));
+  return { phase: 'play', secondsRemaining, elapsedSeconds: Math.floor(elapsedMs / 1000), totalDuration: 45,
+    progressPct: Math.min(100, Math.round(elapsedMs / 450)),
+    label: secondsRemaining > 0 ? `HUMAN TURN · ~${secondsRemaining}s` : 'Awaiting server auto-play' };
 }
 
 export default {

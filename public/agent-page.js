@@ -717,6 +717,7 @@
     // the Pools tab so the user sees the attestation/seed result + status line.
     closeAgentPage();
     if (typeof switchTab === "function") switchTab("tab-pools");
+    if (typeof window.switchMobileView === "function") window.switchMobileView("hand");
     if (typeof traceConstellation === "function") setTimeout(() => traceConstellation(id), 60);
   }
 
