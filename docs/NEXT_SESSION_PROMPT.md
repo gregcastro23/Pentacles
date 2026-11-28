@@ -1,6 +1,6 @@
 # Prompt — Next Development Session
 
-PR branch: `codex/demo-first-melee-review`, targeting `main`. The original workspace remains preserved on its existing branch.
+PR: [#77 — Demo-first melee, match review, and card exploration](https://github.com/gregcastro23/Pentacles/pull/77). Branch: `codex/demo-first-melee-review`, targeting `main`. The original workspace remains preserved on its existing branch.
 
 Updated 2026-11-28. Continue work in `/Users/cookingwithcastro/Desktop/Spacetimedbhackathon/Pentacles`.
 
