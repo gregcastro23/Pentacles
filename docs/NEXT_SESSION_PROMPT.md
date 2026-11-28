@@ -41,6 +41,8 @@ The compatible replay/reward module was published on 2026-11-27; see `BOARD_ROUN
 
 Checks run in this session include the full client suite, production build/smoke, 50 focused card/navigation tests, generated training-deck tests, 139 Rust tests (one existing ignored harness), 420 JS/Rust parity cases, and a release WASM build. The complete CI-equivalent `test:all` result is recorded in the PR. Do not copy old test counts as current assertions.
 
+PR #77 CI exposed an order-dependent test leak: a bridge settlement left authoritative seal tiers in the shared `liveWalletSync` cache, so a later Court test mounted an avatar with 11 shards while expecting the untouched 12-shard fixture. The fixture itself was not mutated and production cache rehydration was correct. Both test suites now reset the cache before/after each test. `test:court:isolation` runs the real bridge/Court suites with seed 7 and is included in `test:court`; keep that regression rather than lowering the shard expectation or pinning CI to an older Bun.
+
 Browser checks covered a real 650 ms hold retaining twelve cards and the funded entry, normal legal play afterward, public-card inspection, all 28 generated chart-card names/art, the Fool’s metadata, focus restoration, desktop and 390×844 phone layouts, live zone observations, real deployments, exact shared results with twelve tricks, and production sidebar → inspector → My Pentacles → collection inspection. Error logs were empty. Bundle warnings remain; these checks do not establish low-end-device performance.
 
 Useful commands (avoid automatic environment-file loading):

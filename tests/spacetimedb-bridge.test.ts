@@ -1,4 +1,4 @@
-import { describe, it, expect, mock } from 'bun:test';
+import { afterEach, beforeEach, describe, it, expect, mock } from 'bun:test';
 import {
   spacetimedbBridge,
   normalizeOwnerFaction,
@@ -11,6 +11,11 @@ import { FIXTURE_AGENTS } from '../src/lib/agents/rating-contract';
 import { liveWalletSync } from '../src/lib/agents/live-wallet-sync';
 
 describe('SpacetimeDB Client Bridge & Rust Server Reducer Alignment', () => {
+  // Settlements intentionally persist authoritative state for newly mounted
+  // avatars. Each test must start and finish with its own wallet baseline.
+  beforeEach(() => liveWalletSync.clearCache());
+  afterEach(() => liveWalletSync.clearCache());
+
   it('uses the new row in SDK update callbacks and removes listeners on disconnect', () => {
     const updates = new Set<Function>();
     const bridge = new SpacetimeDBBridge();

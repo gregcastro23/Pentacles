@@ -1,4 +1,4 @@
-import { describe, expect, it, mock } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import {
   SpacetimeDBBridge,
   type CourtTimelineEvent,
@@ -16,6 +16,11 @@ import { setupVesselDomGlobals } from './helpers/vessel-dom';
 import { liveWalletSync } from '../src/lib/agents/live-wallet-sync';
 
 describe('Court Event Timeline (Arrivals & Contests)', () => {
+  // Avatar registration rehydrates authoritative wallet state from earlier
+  // settlements, so sharing the singleton across tests requires isolation.
+  beforeEach(() => liveWalletSync.clearCache());
+  afterEach(() => liveWalletSync.clearCache());
+
   it('routes live play options to the selected zone without claiming an immediate dealt seat', () => {
     const { cleanup } = setupVesselDomGlobals();
     const prior = (window as any).openZoneGuide;
