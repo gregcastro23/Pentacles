@@ -611,65 +611,19 @@
   function renderRulesView() {
     return `
       <div class="mm-rules-scroller">
-        <div class="mm-rule-section">
-          <h4>⚔️ 1. The Deal &amp; Melds Phase (Pre-Trick 1)</h4>
-          <p>
-            In Pentacles 12-trick Melee War Tables, Melds are evaluated automatically <b>before Trick 1 is led</b>.
-            Your starting hand (12 cards: up to 9 Minors and ≤3 Major Arcana) is analyzed for canonical and sacred Qabalistic combinations.
-          </p>
-          <div class="mm-rule-callout">
-            <b>Crucial Rule:</b> Declaring a meld <u>never</u> discards or spends your cards. You retain all 12 cards in hand to play in the 12 battle tricks!
-          </div>
-        </div>
-
-        <div class="mm-rule-section">
-          <h4>⚖️ 2. Total Score Formulation</h4>
-          <p>Every seat's authoritative round score is calculated in SpacetimeDB:</p>
-          <div class="mm-math-formula">
-            <b>Pentacle score</b> = Captured Pentacles + Starting Meld Pentacles
-          </div>
-          <p>
-            Melds provide an upfront point foundation that counts 1:1 toward your total table standing.
-            Captured Pentacles already include the final-trick winner’s +10 bonus. Do not add it twice. Equal scores use the earliest dealt seat.
-          </p>
-        </div>
-
-        <div class="mm-rule-section">
-          <h4>🗺️ 3. Territorial Zone Control Swings</h4>
-          <p>
-            In multi-seat tables (2..6 contenders), zone control is zero-sum around the table mean:
-          </p>
-          <div class="mm-math-formula">
-            <b>Zone Control Delta</b> = (Your Score Share - 1 / N) × 120 + (Winner Bonus ? 30 : 0)
-          </div>
-          <p>
-            High melds massively expand your share of the table's points, inflicting crushing territorial flips on rival factions and conquering contested zones.
-          </p>
-        </div>
-
-        <div class="mm-rule-section">
-          <h4>💎 4. Blockchain &amp; ESMS Token Yields (Tier 2 Faucet)</h4>
-          <p>
-            Round winners earn on-chain ESMS tokens via the authoritative faucet engine:
-          </p>
-          <div class="mm-math-formula">
-            <b>Winner Yield</b> = 5.0000 ESMS × (1.0 + Score / 100) × Weather Alignment + Oudler Climax Bonus
-          </div>
-          <p>
-            Every 100 points in melds doubles the baseline multiplier! Furthermore, achieving <b>Score ≥ 70</b> triggers the <b>+20% Majority Multiplier</b>.
-            Yield is split into the four canonical tokens (<b>SPIRIT, ESSENCE, MATTER, SUBSTANCE</b>) based on your Natal Chart and live sky transits.
-          </p>
-        </div>
-
-        <div class="mm-rule-section">
-          <h4>☀️ 5. Chaldean Decan Lord Dignity (+25 Bonus)</h4>
-          <p>
-            When the transit Sun is passing through a decan ruled by your planetary faction, all contenders of that faction gain an additional 
-            <b>+25 Chaldean Melds Dignity</b> bonus automatically applied to their starting melds value!
-          </p>
-        </div>
-      </div>
-    `;
+        <div class="mm-rule-section"><h4>1. Twelve cards, twelve tricks</h4>
+          <p>Starting melds are evaluated before the first trick. Declaring them never spends cards. The frozen deal supplies the trump suit and Arcana ladder.</p></div>
+        <div class="mm-rule-section"><h4>2. Pentacle score</h4>
+          <div class="mm-math-formula">Pentacle score = Captured Pentacles + Starting Meld Pentacles</div>
+          <p>Captured Pentacles already include the final-trick winner’s +10. The Fool is the Excuse and cannot win a trick; its scoring value stays with its owner. Equal final scores use the earliest dealt seat.</p>
+          <p>The advisor analyzes combinations in remaining cards. It does not rescore the original deal or add awards.</p></div>
+        <div class="mm-rule-section"><h4>3. Practice entry and prize</h4>
+          <p>The default entry uses 0.25 of each E/S/M/S resource to reserve 0.25 Demo Pentacles. Six matching entries form a 1.50 Demo Pentacle prize. The winner receives that prize; the scoring total is not a wallet deposit.</p>
+          <p>Practice resources, opponents, entries and prizes are local simulation with no cash value. Recorded review pays nothing again.</p></div>
+        <div class="mm-rule-section"><h4>4. Live territory and rewards</h4>
+          <p>Live results record the server’s territory changes and chart-based E/S/M/S awards. Allocated rewards and actual game-pool credits can differ because pool credits round down. A game-pool credit is not proof of an on-chain mint.</p>
+          <p>Use the recorded result for the actual score, territory outcome and credited resources. Queueing for live play currently charges no E/S/M/S entry fee.</p></div>
+      </div>`;
   }
 
   function renderInspectorBox() {
