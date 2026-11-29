@@ -4,6 +4,8 @@ The card navigation follow-up adds [shared card inspection](CARD_INSPECTION.md):
 
 The 2026-11-28 follow-up adds [Zones & factions and live-play routing](ZONES_AND_LIVE_PLAY.md): map, journey, tutorial, and melee Tools → selected zone → resume a live seat / queue for the next deal / watch / review results / inspect in 3D. A paused practice deal takes precedence over starting a new one. Active and last-observed map placements are labeled separately, and confirmed cross-zone deployments move the same agent marker.
 
+A further local follow-up on 2026-11-28 connects requested pool selection and the current practice hand to the chart and Meld Map. These adapter changes are verified locally and are not included in the production release evidence below.
+
 Audited 2026-11-27 against the repository. Most “pages” are views within `/`, implemented as overlays or native dialogs. They do not have independent URLs or browser-history entries. The exception for players is the shared match link `/?reviewMatch=<tableId>&reviewAt=<resolvedAtMicros>`, which opens the exact archived round. `/manifold.html` and `/singularity.html` redirect to `/`. `/observatory.html` is an admin telemetry entry, and `/Pentacles_GDD.html` is a static design reference; neither belongs in the player demo journey.
 
 ## Player journey
@@ -78,13 +80,13 @@ This graph describes the player-facing journey; the disconnected paths found at 
 | Historical agent inspector / roster | Map avatar or Agents roster | Full figure/face view; current round progress; watch table or practice; Close | Public historical identity, avatar and metrics. `board-avatar-layer.ts` |
 | 3D Agent Court | Dashboard; table Tools → 3D Court; zone inspector | Inspect zone/vessel, camera controls, live/examples toggle, rounds, practice, Back to sky | Live subscribed public data; example vessels require explicit choice. `src/main.js`, `src/lib/agents/court-view.ts` |
 | My Pentacles | Journey hub; dashboard; Tarot Hand primary action; keyboard shortcut | Training view: saved vessel/chart, generated practice cards, wallet, setup and journey actions. Registered observatory: deck, siege loadout/fusion, Tip the Scales and Alchm Vessel treasury. Close returns to site | Explicit `demoProfile` adapter supplies training state from setup without changing the registered player or collection. The journey always selects training mode; the ordinary entry also uses it when no registered chart exists. `src/alchm-chart/my-pentacles.js`, `src/main.js` |
-| Alchm Chart | Dashboard; pools Swap/Seed entry | Mundane/natal/transit frames, observer/city/time changes, decans, pool inspector; missing-natal CTA to player setup; Close | Ephemeris and registered natal provider; actual pool/trade providers where connected. `src/alchm-chart/index.js`, `render-pools.js`, `src/main.js` |
+| Alchm Chart | Dashboard; pools Swap/Seed entry | Requested constellation inspector, including ID 0; mundane/natal/transit frames, observer/city/time changes, decans; missing-natal CTA to player setup; Close | Ephemeris and registered natal provider; current reserve provider is simulated and labeled separately from the training wallet. Seed is inspection only; unavailable swaps are explicit. `src/alchm-chart/index.js`, `render-pools.js`, `src/main.js` |
 | Star-Dex | Dashboard; horizon/AR star action | Search/filter star catalog; locate selected star on map; enter selected zone; camera/AR action; Close | Real-sky catalog and observer data. `public/star-dex-ui.js` |
 | Faction dossier | Faction standings, decan ruler, map factions | Browse ten factions, doctrine/deck/agents tabs, open planetary agent dossier, Close | Faction reference data and live readouts. `public/faction-page.js` |
 | Planet / star dossier | Map planet marker; faction agent action; star action | Oracle/chat, jings, planet word-game tab, associated pools; Enter pool; Close | Separate legacy oracle/word-game mechanics, not the twelve-trick melee. `public/agent-page.js` |
 | Constellation dossier | Map constellation shape | Members, horizon/pool status, constellation blocks, Enter pool, Close | Current sky/pool information and block actions. `public/constellation-page.js` |
 | Constellation Pools | Right sidebar Pools tab; dossier Enter pool | Observer city selection, pool availability, trace/attestation/seed flow, Swap/Seed chart entry | Existing pool balances and wallet policy; not the local Demo Pentacle ledger. Mobile requires Hand view plus `tab-pools`. `public/app.js`, `src/web3/pools-ui.js` |
-| Meld Map / Rules Codex | Dashboard action | Rules & Math; Tree, number/court/decan combinations; advisor sample hands; Close | Reference and practice computations; legacy “Live Game Hand” uses `window.melee`, not automatically the new practice table. `public/meld-map.js` |
+| Meld Map / Rules Codex | Dashboard action; journey hub | Current practice hand, labeled samples; Rules & Math; Tree, number/court/decan combinations; Close | Human-only detached remaining hand and frozen ladder via `readPracticeHand()`. Starting meld score is unchanged; remaining-card analysis is informational. No opponent hands or gameplay methods are exposed. `public/meld-map.js`, `src/alchm-chart/practice-hand.js` |
 | Player guide | Setup How to play; journey hub; map Learn to play | Six steps, practice/resume, recent matches, return to caller | Read-only instruction; explicit action buttons change views. Setup and journey callbacks support shared review without registering a player. `src/lib/agents/player-guide.ts`, `src/main.js` |
 | Alchm Vessel treasury | My Pentacles → Alchm Vessel | Cross-app resource/treasury readings; opens kitchen transmutation in a new tab; Close | Cross-app authenticated treasury, separate from local training balances. `src/ui/vessel-drawer.js` |
 | Faucet | Daily/resource UI and notification action | Daily, gameplay, decan allocation explanations; claim where eligible; Close | Live/faucet policy, separate from 24-resource training collections. `src/faucet/faucet-ui.js` |
@@ -106,8 +108,8 @@ This graph describes the player-facing journey; the disconnected paths found at 
 | All major overlays independently listen for Escape and manage body classes | Stacking unrelated overlays can close underlying views or lose intended focus/scroll state | Journey transitions close the previous exploration destination; melee Escape handlers respect native dialogs and handled events. Court dismissal returns to the hub; onward navigation suppresses that return. |
 | Court onward actions invoke the same close callback as dismissal | An onward table opens behind the hub that was just reopened | Implemented `dismiss`/`navigate` close reasons so the requested table opens without a blocking hub. |
 | Another tab recovers an entry while its table is detached | A stale Resume action or setup refresh could repeatedly fail | Implemented `validatePausedDemo`: ownership failure suspends the detached table and safely merges the latest ledger. Covered by a real two-session regression. |
-| Pool Swap/Seed passes `constId` to `openAlchmChart`, whose wrapper ignores arguments | The general chart opens without selecting the requested pool | Separate follow-up: accept/select the pool or label the action as general chart exploration. |
-| Meld Map advisor's “Live Game Hand” reads the older `window.melee` | It may not reflect the current twelve-trick demo hand | Keep sample-hand labeling honest; integrating the current immutable demo hand is a separate adapter. |
+| Pool Swap/Seed passes `constId` to `openAlchmChart`, whose wrapper ignores arguments | The general chart opens without selecting the requested pool | Implemented locally: pass pool ID and intent through a stable DEX navigation bridge into `selectPool()`, with loading/failure labels and protection against stale reads. The bridge works before and after lazy module loading. |
+| Meld Map advisor's “Live Game Hand” reads the older `window.melee` | It may not reflect the current twelve-trick demo hand | Implemented locally: park the deal and inject a read-only snapshot of the remaining human hand. Samples are labeled, and unavailable practice never silently falls back to a sample. |
 
 ## Acceptance journeys
 
@@ -118,6 +120,8 @@ This graph describes the player-facing journey; the disconnected paths found at 
 5. Browse Recent matches → choose a completed match → inspect twelve trick results → replay → return to live; shared match links open the same archived record. Private hands remain hidden.
 6. Explore without an account, wallet, WebGL, or live connection. Unavailable live features explain their state while practice remains available. No silent live registration, transfer, pool spend, or reward credit occurs.
 7. Intentionally close an unfinished practice round → exactly one source-resource refund; reload an unfinished entry → explicit recovery; another tab's recovery pauses the stale board; completed recording review never pays twice.
+8. Play one card → Meld Map → inspect eleven remaining cards and frozen ladder → select a labeled sample → return to your hand → resume with the same entry. Inspecting cannot change the starting meld score.
+9. Open Swap for pool 0 before loading the Pools panel → Orion; open Seed for pool 2 on the reused chart → Cassiopeia with explicit inspection-only wording. Delayed reads must not replace another selection or reopen a closed inspector.
 
 ## Observed acceptance
 
@@ -127,7 +131,17 @@ A saved local recording opened read-only with all twelve trick choices and no ne
 
 The two classic dossier changes pass JavaScript syntax checks and `git diff --check`. There is no existing classic dossier DOM harness. Navigation/setup/pacing checks passed 31 tests with 420 assertions during the focused review, with later coverage added for detached ownership conflicts. See [training economy and recording policy](DEMO_TRAINING_LOOP.md) and [quantity definitions](MELEE_QUANTITIES.md) for the authoritative local demo rules.
 
-## Release verification
+## Local adapter verification — 2026-11-28
+
+The full client suite passed. Final onboarding/navigation coverage passed 67 tests with 839 assertions, including six new adapter tests with 41 assertions. Tests cover real funded-practice park/resume, detached data, exclusion of other/private/review hands, sample and unavailable labeling, pool ID 0, delayed or failed reads, and focus restoration. Final production build and smoke checks passed, including eager navigation registration and preservation of that bridge after lazy DEX loading. Existing large-bundle warnings remain.
+
+In the built app, one card was played before Tools → Explore → Meld Map. The advisor showed eleven remaining cards and the starting meld score; switching to a sample and back, closing, opening the chart and resuming retained the eleven-card hand, 23.0000 total E/S/M/S, 0.2500 reserved Demo Pentacles and 1.5000 pot. Phone acceptance at 390×844 covered Meld Map and pool inspector bounds. At 844×390, a 650 ms hold opened The Sun, keyboard paging reached Symbolism, and Escape returned focus to the same card without playing it; navigation controls remained visible.
+
+A temporary browser harness called the actual `Pentacles.dex.openSwap(0)` and `openSeed(2)` routes before visiting Pools. First mount selected Orion (Spirit/Substance, simulated depth 60/60); chart reuse selected Cassiopeia (Essence/Matter, simulated depth 134/166), with unavailable seeding and swaps clearly stated. The top-level check had no console errors; the iframe harness also logged an unlocated `MutationObserver.observe` non-Node error, which remains unexplained. The test harness was removed and test entries explicitly refunded/recovered.
+
+These checks do not establish production multiplayer, real touch-device scroll/hold behavior, low-end rendering performance, or correctness of all legacy Rules & Math / sample receipt content. Those remain separate follow-ups. No production frontend or database was changed by this adapter session.
+
+## Prior release verification
 
 The complete `test:client` command passed, including 545 Bun tests across its grouped suites plus the standalone gameplay, routing, card, and chart checks. The production build, smoke checks, and scoped whitespace checks passed. An old onboarding fixture now restores global property descriptors correctly so the new DOM suites can run in the same process.
 
@@ -135,4 +149,4 @@ The production deployment is `dpl_CsKxYiQzcryU8cYw5jmtGFqwFxj2`. Both `pentacles
 
 Production browser acceptance played one card, browsed the player's training profile/deck/wallet, resumed with eleven cards and the original public plays, finished all twelve tricks, and opened results → Explore Pentacles → saved read-only recording → map. The player won with 155 Pentacles; the 1.5000 Demo Pentacle pot remained 1.5000 after recording review, with six saved matches before and after review. The map exposed the guide again with no new round running. Local two-tab acceptance also recovered a paused entry elsewhere: stale Resume disappeared, player setup became playable, and both tabs showed exactly the same wallet without a duplicate refund.
 
-No database or server rollout was required. Same-page resume is intentional; page reload uses explicit entry recovery rather than persisted active-board resumption. The existing large-main-chunk build warning and the two follow-ups above remain tracked limitations.
+No database or server rollout was required for that release. Same-page resume is intentional; page reload uses explicit entry recovery rather than persisted active-board resumption. The two adapter follow-ups were subsequently implemented locally as recorded above; existing large-bundle warnings and broader acceptance work remain.

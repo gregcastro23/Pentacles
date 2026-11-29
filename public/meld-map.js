@@ -328,20 +328,30 @@
   let inspectedPathId = null;
   let targetNodeIds = [];
   let targetPathIds = [];
+  let practiceSource = null;
+  let returnFocus = null;
+  const escapeText = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 
-  function getActiveHandData() {
-    if (activePracticeKey === "live" && typeof window !== "undefined" && window.melee && Array.isArray(window.melee.playerHand) && window.melee.playerHand.length > 0) {
+  function readCurrentPractice() {
+    try { return practiceSource?.read?.() || null; } catch { return null; }
+  }
+
+  function getActiveHandData(practice) {
+    if (activePracticeKey === 'practice') {
+      if (!practice) return { name: 'Practice hand unavailable', desc: 'There is no current practice hand to inspect. Choose a labeled sample below or resume a demo round.', hand: [], ladder: {}, trump: '', source: 'unavailable' };
       return {
-        name: "⚡ Live Game Hand",
-        desc: "Your live 12-card hand currently seated in the Melee War Table.",
-        trump: window.melee.trumpSuit || "wands",
-        hand: window.melee.playerHand,
-        ladder: window.melee.arcanaLadder || {}
+        ...practice,
+        source: 'practice',
+        name: 'Your practice hand',
+        desc: `${practice.hand.length} remaining cards · trick ${practice.trickNumber}. Read-only analysis using this deal’s frozen trump and Arcana ladder. Starting melds already scored: ${practice.startingMeldsValue ?? 'unavailable'} Pentacles. Exploring never changes that score or spends cards.`,
       };
     }
     const preset = PRACTICE_HANDS[activePracticeKey] || PRACTICE_HANDS.middle_pillar;
     return {
       ...preset,
+      name: `Sample hand — ${preset.name}`,
+      desc: `${preset.desc} Illustrative cards and ladder; this is not your deal.`,
+      source: 'sample',
       ladder: { 0: 50, 1: 80, 2: 70, 14: 65, 21: 95 }
     };
   }
@@ -477,7 +487,8 @@
   }
 
   function renderAdvisorView() {
-    const handData = getActiveHandData();
+    const practice = readCurrentPractice();
+    const handData = getActiveHandData(practice);
     const engine = typeof window !== "undefined" && window.ArcanaTrickEngine ? window.ArcanaTrickEngine : null;
     const analysis = engine && typeof engine.analyzeMeldOpportunities === "function"
       ? engine.analyzeMeldOpportunities(handData.hand, handData.trump, handData.ladder)
@@ -520,7 +531,7 @@
               </div>
 
               <div class="mm-opp-hint">
-                💡 <b>Tactical Advice:</b> ${opp.hint}
+                💡 <b>Reference:</b> ${handData.source === 'practice' ? 'This combination needs the missing card shown above. Your dealt hand stays unchanged.' : escapeText(opp.hint)}
               </div>
             </div>
           `;
@@ -535,7 +546,7 @@
       return `
         <div class="mm-hand-chip ${hasActive ? 'active-meld' : ''} ${hasPotential ? 'potential-meld' : ''}" title="${hasActive ? 'Active in ' + role.active.map(a => a.name).join(', ') : (hasPotential ? 'Near ' + role.potential.map(p => p.name).join(', ') : 'Standard card')}">
           <div style="font-size:11px; font-weight:bold; color:${c.is_major ? '#ffd700' : '#fff'};">
-            ${c.is_major ? c.title : `${c.rank} of ${(c.suit || '').toUpperCase()}`}
+            ${escapeText(c.title || `${c.rank} of ${(c.suit || '').toUpperCase()}`)}${c.inverted ? ' · Inverted' : ''}
           </div>
           <div style="display:flex; gap:4px; margin-top:3px; flex-wrap:wrap;">
             ${hasActive ? `<span class="mm-chip-tag active">✦ MELD (${role.active.length})</span>` : ''}
@@ -550,7 +561,8 @@
         <!-- Practice Hand Selector -->
         <div class="mm-hand-selector-bar">
           <span style="font-size:10.5px; font-weight:bold; color:var(--gold-bright); text-transform:uppercase; letter-spacing:0.5px;">Loadout:</span>
-          ${typeof window !== "undefined" && window.melee && window.melee.playerHand ? `<button class="mm-preset-btn ${activePracticeKey === 'live' ? 'active' : ''}" onclick="MeldMapUI.setPracticeHand('live')">⚡ Live Game Hand</button>` : ''}
+          ${practice || activePracticeKey === 'practice' ? `<button class="mm-preset-btn ${activePracticeKey === 'practice' ? 'active' : ''}" onclick="MeldMapUI.setPracticeHand('practice')">Your practice hand</button>` : ''}
+          <span class="mm-sample-label">Sample hands:</span>
           <button class="mm-preset-btn ${activePracticeKey === 'middle_pillar' ? 'active' : ''}" onclick="MeldMapUI.setPracticeHand('middle_pillar')">👑 Middle Pillar</button>
           <button class="mm-preset-btn ${activePracticeKey === 'supernal_triad' ? 'active' : ''}" onclick="MeldMapUI.setPracticeHand('supernal_triad')">🌟 Supernal Triad</button>
           <button class="mm-preset-btn ${activePracticeKey === 'court_pinochle' ? 'active' : ''}" onclick="MeldMapUI.setPracticeHand('court_pinochle')">⚔️ Court &amp; Pinochle</button>
@@ -559,13 +571,13 @@
         </div>
 
         <div style="margin:10px 0 14px 0; font-size:11px; color:#cbd5e1; background:rgba(0,0,0,0.3); padding:8px 12px; border-radius:6px; border:1px solid rgba(255,255,255,0.06);">
-          <b>${handData.name}:</b> ${handData.desc} (Trump: <span style="color:var(--gold-bright); font-weight:bold;">${handData.trump.toUpperCase()}</span>)
+          <b>${escapeText(handData.name)}:</b> ${escapeText(handData.desc)} ${handData.trump ? `(Trump: <span style="color:var(--gold-bright); font-weight:bold;">${escapeText(handData.trump.toUpperCase())}</span>)` : ''}
         </div>
 
         <!-- Active Scored Melds -->
         <div class="mm-adv-section">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <span style="font-size:12px; font-weight:bold; color:var(--gold-bright); letter-spacing:0.5px;">✦ ACTIVE MELDS SCORED</span>
+            <span style="font-size:12px; font-weight:bold; color:var(--gold-bright); letter-spacing:0.5px;">✦ ${handData.source === 'practice' ? 'MELDS IN REMAINING CARDS · ANALYSIS ONLY' : handData.source === 'sample' ? 'SAMPLE MELD ANALYSIS' : 'HAND ANALYSIS UNAVAILABLE'}</span>
             <span style="font-size:12px; color:#ffd700; font-weight:bold; font-family:var(--mono);">TOTAL: +${analysis.totalMeldScore} PTS</span>
           </div>
           <div class="mm-adv-active-list">
@@ -580,6 +592,7 @@
             <span style="font-size:11px; color:var(--dim);">Click to trace on Tree</span>
           </div>
           <div class="mm-opps-list">
+            <p class="mm-advisor-note">Reference combinations only. A dealt melee hand cannot draw or exchange the missing cards.</p>
             ${oppsHTML}
           </div>
         </div>
@@ -613,11 +626,11 @@
           <h4>⚖️ 2. Total Score Formulation</h4>
           <p>Every seat's authoritative round score is calculated in SpacetimeDB:</p>
           <div class="mm-math-formula">
-            <b>Final Score</b> = Trick Counters Banked + Starting Melds Value + (Final Trick Winner ? 10 : 0)
+            <b>Pentacle score</b> = Captured Pentacles + Starting Meld Pentacles
           </div>
           <p>
             Melds provide an upfront point foundation that counts 1:1 toward your total table standing.
-            A strong starting meld can overcome Guardian zone handicaps (+20 Spire, +40 Crown) before a single card is placed on the table!
+            Captured Pentacles already include the final-trick winner’s +10 bonus. Do not add it twice. Equal scores use the earliest dealt seat.
           </p>
         </div>
 
@@ -707,6 +720,7 @@
   function updateUI() {
     const container = document.getElementById("meld-map-content");
     if (!container) return;
+    const focusedAction = container.contains(document.activeElement) ? document.activeElement?.getAttribute('onclick') : null;
 
     const selMeld = MELDS_CATALOG.find((m) => m.id === activeMeldId) || MELDS_CATALOG[0];
 
@@ -767,10 +781,34 @@
         </div>
       </div>
     `;
+    if (focusedAction) [...container.querySelectorAll('button')].find(button => button.getAttribute('onclick') === focusedAction)?.focus();
   }
 
+  function onKeyDown(event) {
+    if (event.defaultPrevented) return;
+    if (event.key === 'Escape') { event.preventDefault(); api.close(); }
+    if (event.key === 'Tab') {
+      const modal = document.getElementById('meld-map-modal');
+      const buttons = [...(modal?.querySelectorAll('button:not([disabled]), [href], [tabindex="0"]') || [])].filter(button => button.getClientRects().length);
+      const first = buttons[0], last = buttons.at(-1);
+      if (first && event.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) { event.preventDefault(); last.focus(); }
+      else if (first && !event.shiftKey && (document.activeElement === last || !modal.contains(document.activeElement))) { event.preventDefault(); first.focus(); }
+    }
+  }
+  function showModal() {
+    returnFocus = document.activeElement;
+    const modal = document.getElementById('meld-map-modal');
+    if (modal) modal.style.display = 'flex';
+    updateUI();
+    modal?.querySelector('button')?.focus();
+    document.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKeyDown);
+  }
   const api = {
+    setPracticeSource(source) { practiceSource = source; },
     open(meldId) {
+      practiceSource?.onOpen?.();
+      if (!meldId) { currentTab = 'advisor'; activePracticeKey = readCurrentPractice() ? 'practice' : 'middle_pillar'; }
       if (meldId) {
         activeMeldId = meldId;
         const matched = MELDS_CATALOG.find(m => m.id === meldId);
@@ -780,24 +818,24 @@
       targetPathIds = [];
       inspectedNodeId = null;
       inspectedPathId = null;
-      const modal = typeof document !== "undefined" ? document.getElementById("meld-map-modal") : null;
-      if (modal) modal.style.display = "flex";
-      updateUI();
+      showModal();
     },
     openAdvisor(practiceKey = null) {
+      practiceSource?.onOpen?.();
       currentTab = "advisor";
-      if (practiceKey) activePracticeKey = practiceKey;
+      activePracticeKey = practiceKey === 'live' ? 'practice' : practiceKey || (readCurrentPractice() ? 'practice' : 'middle_pillar');
       targetNodeIds = [];
       targetPathIds = [];
       inspectedNodeId = null;
       inspectedPathId = null;
-      const modal = typeof document !== "undefined" ? document.getElementById("meld-map-modal") : null;
-      if (modal) modal.style.display = "flex";
-      updateUI();
+      showModal();
     },
     close() {
       const modal = typeof document !== "undefined" ? document.getElementById("meld-map-modal") : null;
       if (modal) modal.style.display = "none";
+      document.removeEventListener('keydown', onKeyDown);
+      if (returnFocus?.isConnected) returnFocus.focus();
+      returnFocus = null;
     },
     setTab(tab) {
       currentTab = tab;
@@ -848,7 +886,7 @@
       updateUI();
     },
     setPracticeHand(key) {
-      activePracticeKey = key;
+      activePracticeKey = key === 'live' ? 'practice' : key;
       targetNodeIds = [];
       targetPathIds = [];
       updateUI();

@@ -461,7 +461,7 @@ export async function transfer(stakeId) {
 }
 
 export function trade(starId) {
-  openSwap(starId)
+  return window.Pentacles.dex.openSwap(starId)
 }
 
 // Global binding
@@ -473,23 +473,6 @@ Pentacles.pools = {
   transfer,
   trade,
 }
-Pentacles.dex = Pentacles.dex || {}
-Pentacles.dex.openSwap = openSwap
-Pentacles.dex.openSeed = openSeed
-Pentacles.dex.closeDrawer = closeDrawer
-
-function openSwap(constId) {
-  if (typeof window.openAlchmChart === 'function') window.openAlchmChart(constId)
-}
-
-function openSeed(constId) {
-  if (typeof window.openAlchmChart === 'function') window.openAlchmChart(constId)
-}
-
-function closeDrawer() {
-  if (typeof window.closeAlchmChart === 'function') window.closeAlchmChart()
-}
-
 export function installPoolsUI() {
   const btn = document.querySelector('[data-tab="tab-pools"]')
   if (btn) {

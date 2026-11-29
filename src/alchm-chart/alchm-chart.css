@@ -858,6 +858,8 @@ body.alchm-open #pentacles-net { display: none; }
   border-radius: 12px;
   box-shadow: 0 12px 40px rgba(0,0,0,0.5);
   z-index: 4;
+  max-height: calc(100dvh - 160px);
+  overflow-y: auto;
 }
 .alchm-chart .ac-pop[hidden] { display: none; }
 .alchm-chart .ac-pop-close { position: absolute; top: 8px; right: 10px; background: transparent; border: 0; color: var(--ac-dim); font-size: 13px; cursor: pointer; }

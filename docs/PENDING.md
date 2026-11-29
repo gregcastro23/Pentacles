@@ -5,12 +5,22 @@ chart-distributed training E/S/M/S, wager/entry recovery, twelve-trick review,
 shared seven-day match recordings, zone/faction guidance, observed agent movement,
 connected site exploration, and multipage card inspection are implemented and
 verified. See [NEXT_SESSION_PROMPT.md](NEXT_SESSION_PROMPT.md) for current release
-and continuation evidence, [DEMO_SITE_FLOW.md](DEMO_SITE_FLOW.md) for the two
-remaining chart/pool and Meld hand adapters, and [CARD_INSPECTION.md](CARD_INSPECTION.md)
+and continuation evidence, [DEMO_SITE_FLOW.md](DEMO_SITE_FLOW.md) for the locally
+completed chart/pool and Meld hand adapters, and [CARD_INSPECTION.md](CARD_INSPECTION.md)
 for the latest frontend acceptance. Real production two-human acceptance and
 measured startup/rendering cost remain follow-ups. The replay module rollout is
 recorded in [BOARD_ROUND_REPLAY.md](BOARD_ROUND_REPLAY.md); older infrastructure
 statuses below were **not revalidated** by the latest frontend sweep.
+
+**Local adapter follow-up, 2026-11-28:** Swap/Seed select the requested constellation
+before or after lazy DEX loading; reserves are labeled simulated and unavailable
+actions are explicit. Meld Map reads a detached remaining practice hand and frozen
+ladder, with labeled samples and no wallet/deal mutation. Full client tests,
+final build/smoke, and 67 focused tests passed. Local desktop/phone/short-height
+acceptance is recorded in the flow doc. These changes are prepared for a follow-up PR against merged #77 and are not
+deployed. Remaining content audit: legacy Meld Rules & Math and Pools sample
+receipts/star-ID assumptions. An iframe QA harness logged an unlocated observer
+error; top-level acceptance was clean, so do not generalize either result.
 
 **Previous infrastructure sweep:** 2026-10-14, after the per-player views (commit `0ee4735`) and the
 Jing cast fixes (PR [#73](https://github.com/gregcastro23/Pentacles/pull/73)).
