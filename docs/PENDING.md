@@ -18,9 +18,18 @@ actions are explicit. Meld Map reads a detached remaining practice hand and froz
 ladder, with labeled samples and no wallet/deal mutation. Full client tests,
 final build/smoke, and 67 focused tests passed. Local desktop/phone/short-height
 acceptance is recorded in the flow doc. These changes are prepared for a follow-up PR against merged #77 and are not
-deployed. Remaining content audit: legacy Meld Rules & Math and Pools sample
-receipts/star-ID assumptions. An iframe QA harness logged an unlocated observer
-error; top-level acceptance was clean, so do not generalize either result.
+deployed. The follow-up also replaces the obsolete Meld Rules & Math, fabricated
+stake balances/APRs/receipts, and constellation-as-star-ID actions. Positions come
+from the caller's applied private view, and claims show pending/unavailable states.
+Flux expiry labels follow the server timestamp. The classic sky list and account
+panel have separate hosts so periodic sky refresh cannot overwrite account state.
+
+**Acceptance, 2026-11-29:** Full `test:all` and production build pass. Top-level
+browser acceptance confirms demo hub → Pools loads the account panel, changing
+city preserves it, and keyboard activation opens the revised Rules & Math.
+Top-level console errors: none. An iframe-only MutationObserver error remains
+unlocated and is not claimed resolved. Production two-human and real-device
+performance acceptance remain open.
 
 **Previous infrastructure sweep:** 2026-10-14, after the per-player views (commit `0ee4735`) and the
 Jing cast fixes (PR [#73](https://github.com/gregcastro23/Pentacles/pull/73)).

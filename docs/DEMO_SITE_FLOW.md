@@ -150,3 +150,14 @@ The production deployment is `dpl_CsKxYiQzcryU8cYw5jmtGFqwFxj2`. Both `pentacles
 Production browser acceptance played one card, browsed the player's training profile/deck/wallet, resumed with eleven cards and the original public plays, finished all twelve tricks, and opened results → Explore Pentacles → saved read-only recording → map. The player won with 155 Pentacles; the 1.5000 Demo Pentacle pot remained 1.5000 after recording review, with six saved matches before and after review. The map exposed the guide again with no new round running. Local two-tab acceptance also recovered a paused entry elsewhere: stale Resume disappeared, player setup became playable, and both tabs showed exactly the same wallet without a duplicate refund.
 
 No database or server rollout was required for that release. Same-page resume is intentional; page reload uses explicit entry recovery rather than persisted active-board resumption. The two adapter follow-ups were subsequently implemented locally as recorded above; existing large-bundle warnings and broader acceptance work remain.
+
+## Player-state follow-up — 2026-11-29
+
+The Pools account panel now uses the caller's private stake view, preserves atom
+precision, and distinguishes unavailable, empty, accrued, and pending states.
+It uses a separate host from the sky list; demo hub navigation triggers the same
+lazy loading boundary as tab navigation. The browser verified city changes do not
+erase account state. Receipt trade/transfer actions remain explicitly unavailable.
+Meld Rules & Math now reflects captured-plus-starting-meld scoring and local demo
+entries. Keyboard opening was verified in the built site with no top-level console
+errors. Full client/contract/parity/smoke suite passes. No deployment was performed.

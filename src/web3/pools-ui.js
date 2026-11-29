@@ -1,13 +1,4 @@
-// ============================================================
-// Pentacles — Star Staking Hub & Constellation Pools (Phase 3)
-// ============================================================
-// Integrates the Google Stitch Design System for the Star Staking Hub:
-//   • Observatory Hero (TVL, Accrued ESMS, Zenith Multiplier, Two-Phase Claim Yield)
-//   • Liquid Star Receipts ("Celestial Receipts" with starUSDC, Trade & Transfer buttons)
-//   • Available Constellations Table (Star Vaults, Element icons, Base APR, Multipliers, Stake)
-// Binds directly to SpacetimeDB TypeScript reducers (request_yield_claim, confirm_yield_claim,
-// transfer_star_stake, record_star_stake) and Solana Anchor Token-2022 bridges.
-
+// Player-owned ledger positions; chain settlement remains authoritative.
 import { PublicKey, Transaction } from '@solana/web3.js'
 import { ESMS } from './esms.js'
 import { wallet } from './wallet.js'
@@ -31,12 +22,7 @@ const toast = (...a) => window.toast?.(...a)
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const amount = (value, decimals = 18) => formatUnits(BigInt(value ?? 0), decimals)
 
-function poolMeta() {
-  return (window.PentaclesSky?.CONSTELLATIONS || []).map(c => ({ constId: c.id, name: c.name, pair: c.pair }))
-}
-
 export function renderPoolsPanel() {
-  try { window.renderPoolsCityToggle?.() } catch {}
   return refreshPools()
 }
 
@@ -54,7 +40,7 @@ async function refreshPools() {
 }
 
 function paint() {
-  const list = document.getElementById('pools-list')
+  const list = document.getElementById('star-stakes-panel')
   if (!list) return
   const positions = positionsCache || []
   const total = positions.reduce((sum, row) => sum + BigInt(row.principal_usdc ?? 0), 0n)
@@ -67,11 +53,7 @@ function paint() {
       <button type="button" onclick="Pentacles.pools.renderPoolsPanel()">Refresh positions</button>
       <div id="receipts-grid">${positions.map(renderPosition).join('') || (!loading && positionsCache !== null ? '<p>No recorded star stakes.</p>' : '')}</div>
     </section>
-    <section class="glass-panel rounded-lg p-4" aria-label="Constellation exploration">
-      <h3>Constellation pools</h3>
-      <p>Explore simulated pool reserves separately from your training wallet. A constellation ID is not a star vault ID.</p>
-      ${poolMeta().map(pool => `<button type="button" onclick="window.openAlchmChart(${Number(pool.constId)})">Inspect ${escapeHtml(pool.name)}</button>`).join('') || '<p>Constellation catalog unavailable.</p>'}
-    </section>`
+`
 }
 
 function renderPosition(row) {
@@ -152,7 +134,7 @@ export async function claimYield(stakeId) {
     // beyond Number's safe integer range and awaiting the server's result.
     await client.conn.reducers.requestYieldClaim({ stakeId: BigInt(target) })
     toast('Yield locked; settlement is pending, not confirmed. Refresh positions to check its status.', { type: 'success' })
-    refreshPools(true)
+    refreshPools()
   } catch (err) {
     toast(`Claim failed: ${err.message || err}`, { type: 'error' })
   }
@@ -191,7 +173,7 @@ export async function stake(starId, amountStr) {
     toast(`Stake submitted (${signature.slice(0, 8)}…). The ledger updates once it confirms.`, {
       type: 'success',
     })
-    refreshPools(true)
+    refreshPools()
   } catch (err) {
     toast(`Stake failed: ${err.message || err}`, { type: 'error' })
   }
@@ -221,7 +203,7 @@ export async function unstake(starId, amountStr) {
       CU_LIMITS.unstakeStar,
     )
     toast(`Withdrawal submitted (${signature.slice(0, 8)}…).`, { type: 'success' })
-    refreshPools(true)
+    refreshPools()
   } catch (err) {
     toast(`Withdrawal failed: ${err.message || err}`, { type: 'error' })
   }
@@ -280,13 +262,6 @@ Pentacles.pools = {
   transfer,
   trade,
 }
-export function installPoolsUI() {
-  const btn = document.querySelector('[data-tab="tab-pools"]')
-  if (btn) {
-    btn.addEventListener('click', () => renderPoolsPanel())
-  }
-}
-
 export default {
   renderPoolsPanel,
   claimYield,
@@ -295,5 +270,4 @@ export default {
   stake,
   transfer,
   trade,
-  installPoolsUI,
 }

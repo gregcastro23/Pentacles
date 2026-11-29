@@ -906,22 +906,19 @@ function boot() {
   Pentacles.esmsHud = initEsmsHud()
   wallet.tryReconnect().catch(() => {})
 
-  // Constellation DEX: lazy-load Pools UI on tab activation or when tab-pools is active
+  // Both the tab and demo-hub navigation use the classic switchTab boundary.
+  // Keep account positions separate from the classic sky refresh renderer.
+  let poolsModule;
   const loadPoolsUI = () => {
-    import('./web3/pools-ui.js')
-      .then((m) => {
-        m.installPoolsUI()
-        m.renderPoolsPanel?.()
-      })
-      .catch((e) => console.warn('[Pentacles] Pools UI failed to load', e))
-  }
-  const poolsTabBtn = document.querySelector('[data-tab="tab-pools"]')
-  if (poolsTabBtn) {
-    poolsTabBtn.addEventListener('click', loadPoolsUI, { once: true })
-  }
-  if (document.getElementById('tab-pools')?.classList.contains('active')) {
-    loadPoolsUI()
-  }
+    poolsModule ||= import('./web3/pools-ui.js').catch(error => {
+      poolsModule = null;
+      throw error;
+    });
+    poolsModule.then(m => m.renderPoolsPanel())
+      .catch(e => console.warn('[Pentacles] Pools UI failed to load', e));
+  };
+  window.addEventListener('pentacles:pools-open', loadPoolsUI);
+  if (document.getElementById('tab-pools')?.classList.contains('active')) loadPoolsUI();
 
   // Faction Standings + Zones: live from subscribed tables when online, classic
   // local derivation otherwise.

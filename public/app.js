@@ -492,7 +492,10 @@
       document.querySelectorAll(".sidebar-content > .tab-pane").forEach(pane => {
         pane.classList.toggle("active", pane.id === tabId);
       });
-      if (tabId === 'tab-pools') renderPoolsPanel();
+      if (tabId === 'tab-pools') {
+        renderPoolsPanel();
+        window.dispatchEvent(new CustomEvent('pentacles:pools-open'));
+      }
       synth.playClick();
     }
 

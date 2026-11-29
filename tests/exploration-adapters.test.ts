@@ -116,3 +116,12 @@ test('Meld keyboard dismissal restores its launcher and switching samples preser
   expect(env.document.activeElement).toBe(launcher);
   expect(env.document.getElementById('meld-map-modal').style.display).toBe('none');
 });
+
+test('Meld Rules & Math describes the current scoring and distinguishes demo rewards', () => {
+  const content = mountMelds();
+  melds.open(); melds.setTab('rules');
+  expect(content.textContent).toContain('Twelve cards, twelve tricks');
+  expect(content.textContent).toContain('Starting melds');
+  expect(content.textContent).toContain('0.25');
+  expect(content.textContent).not.toContain('Decan Dignity Bonus');
+});

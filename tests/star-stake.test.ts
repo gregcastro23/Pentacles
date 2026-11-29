@@ -165,20 +165,19 @@ describe('claimYield', () => {
   });
 });
 
-test('Pools shows owned ledger amounts and constellation inspection without sample financial claims', async () => {
+test('Pools shows owned ledger amounts without sample financial claims', async () => {
   const previousWindow = globalThis.window, previousDocument = globalThis.document;
   try {
     const c = new FakeClient(); c.applied = true;
     c.rows = [{ ...stake, stake_id: '9007199254740993', star_id: 32349, element: 1, principal_usdc: '123456789', pending_essence: '2000000000000000000' }, { ...stake, staker: OTHER, principal_usdc: '999000000' }];
     const host = { innerHTML: '' }, messages: string[] = [];
     globalThis.window = { Pentacles: { net: c }, PentaclesSky: { CONSTELLATIONS: [{ id: 0, name: 'Orion' }] }, toast: (message: string) => messages.push(message) } as any;
-    globalThis.document = { getElementById: (id: string) => id === 'pools-list' ? host : null } as any;
+    globalThis.document = { getElementById: (id: string) => id === 'star-stakes-panel' ? host : null } as any;
     await renderPoolsPanel();
     expect(host.innerHTML).toContain('123.456789 USDC');
     expect(host.innerHTML).toContain('2 ESMS');
     expect(host.innerHTML).toContain("cancelClaim('9007199254740993')");
     expect(host.innerHTML).toContain('unstake(32349)');
-    expect(host.innerHTML).toContain('openAlchmChart(0)');
     expect(host.innerHTML).not.toContain('stake(0)');
     expect(host.innerHTML).not.toContain('999');
     expect(host.innerHTML).not.toContain('12.5%');
