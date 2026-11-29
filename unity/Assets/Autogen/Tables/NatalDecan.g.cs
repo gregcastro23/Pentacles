@@ -15,7 +15,7 @@ namespace SpacetimeDB.Types
     {
         public sealed class NatalDecanHandle : RemoteTableHandle<EventContext, NatalDecan>
         {
-            protected override string RemoteTableName => "natal_decan";
+            public override string RemoteTableName => "natal_decan";
 
             public sealed class DecanIdUniqueIndex : UniqueIndexBase<ulong>
             {

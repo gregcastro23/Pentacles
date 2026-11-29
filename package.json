@@ -41,7 +41,8 @@
     "deck:generate": "bun scripts/generate-tarot-deck.mjs",
     "test:ratings": "bun test tests/agent-rating-feed.test.ts tests/spacetime-client.test.ts",
     "test:onboarding": "bun test tests/onboarding.test.ts tests/player-setup.test.ts tests/quick-start.test.ts tests/player-avatar.test.ts tests/demo-navigation.test.ts tests/demo-round-navigation.test.ts tests/my-pentacles-demo.test.ts",
-    "test:court:isolation": "bun test --randomize --seed=7 tests/spacetimedb-bridge.test.ts tests/court-timeline.test.ts"
+    "test:court:isolation": "bun test --randomize --seed=7 tests/spacetimedb-bridge.test.ts tests/court-timeline.test.ts",
+    "gen:unity": "spacetime generate --lang csharp --module-path server --out-dir unity/Assets/Autogen --no-config -y"
   },
   "devDependencies": {
     "vercel": "^59.10.0",

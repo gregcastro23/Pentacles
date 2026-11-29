@@ -15,7 +15,16 @@ namespace SpacetimeDB.Types
     {
         public sealed class BattleHandle : RemoteTableHandle<EventContext, Battle>
         {
-            protected override string RemoteTableName => "battle";
+            public override string RemoteTableName => "battle";
+
+            public sealed class BattleAttackerAtIndex : BTreeIndexBase<(SpacetimeDB.Identity Attacker, SpacetimeDB.Timestamp CreatedAt)>
+            {
+                protected override (SpacetimeDB.Identity Attacker, SpacetimeDB.Timestamp CreatedAt) GetKey(Battle row) => (row.Attacker, row.CreatedAt);
+
+                public BattleAttackerAtIndex(BattleHandle table) : base(table) { }
+            }
+
+            public readonly BattleAttackerAtIndex BattleAttackerAt;
 
             public sealed class BattleIdUniqueIndex : UniqueIndexBase<ulong>
             {
@@ -26,9 +35,20 @@ namespace SpacetimeDB.Types
 
             public readonly BattleIdUniqueIndex BattleId;
 
+            public sealed class CreatedAtIndex : BTreeIndexBase<SpacetimeDB.Timestamp>
+            {
+                protected override SpacetimeDB.Timestamp GetKey(Battle row) => row.CreatedAt;
+
+                public CreatedAtIndex(BattleHandle table) : base(table) { }
+            }
+
+            public readonly CreatedAtIndex CreatedAt;
+
             internal BattleHandle(DbConnection conn) : base(conn)
             {
+                BattleAttackerAt = new(this);
                 BattleId = new(this);
+                CreatedAt = new(this);
             }
 
             protected override object GetPrimaryKey(Battle row) => row.BattleId;
@@ -62,10 +82,14 @@ namespace SpacetimeDB.Types
     public sealed class BattleIxCols
     {
         public global::SpacetimeDB.IxCol<Battle, ulong> BattleId { get; }
+        public global::SpacetimeDB.IxCol<Battle, SpacetimeDB.Identity> Attacker { get; }
+        public global::SpacetimeDB.IxCol<Battle, SpacetimeDB.Timestamp> CreatedAt { get; }
 
         public BattleIxCols(string tableName)
         {
             BattleId = new global::SpacetimeDB.IxCol<Battle, ulong>(tableName, "battle_id");
+            Attacker = new global::SpacetimeDB.IxCol<Battle, SpacetimeDB.Identity>(tableName, "attacker");
+            CreatedAt = new global::SpacetimeDB.IxCol<Battle, SpacetimeDB.Timestamp>(tableName, "created_at");
         }
     }
 }

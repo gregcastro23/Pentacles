@@ -18,7 +18,7 @@ using UnityEngine;
 public class CelestialPentacleConn : MonoBehaviour
 {
     const string HOST = "wss://maincloud.spacetimedb.com";
-    const string DB_NAME = "cookingwithcastrollc";
+    [SerializeField] string databaseName = "pentacles";
     const string TOKEN_KEY = "stdb.token";
 
     public static CelestialPentacleConn Instance { get; private set; }
@@ -36,7 +36,7 @@ public class CelestialPentacleConn : MonoBehaviour
     {
         var builder = DbConnection.Builder()
             .WithUri(HOST)
-            .WithModuleName(DB_NAME)
+            .WithModuleName(databaseName)
             .OnConnect(HandleConnect)
             .OnConnectError(HandleConnectError)
             .OnDisconnect(HandleDisconnect);

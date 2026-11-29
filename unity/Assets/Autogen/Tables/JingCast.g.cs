@@ -15,7 +15,7 @@ namespace SpacetimeDB.Types
     {
         public sealed class JingCastHandle : RemoteTableHandle<EventContext, JingCast>
         {
-            protected override string RemoteTableName => "jing_cast";
+            public override string RemoteTableName => "jing_cast";
 
             public sealed class CastIdUniqueIndex : UniqueIndexBase<ulong>
             {
@@ -59,6 +59,7 @@ namespace SpacetimeDB.Types
         public global::SpacetimeDB.Col<JingCast, JingMove> Deflects { get; }
         public global::SpacetimeDB.Col<JingCast, string> Voice { get; }
         public global::SpacetimeDB.Col<JingCast, SpacetimeDB.Timestamp> CreatedAt { get; }
+        public global::SpacetimeDB.Col<JingCast, byte> SecondaryCostEsms { get; }
 
         public JingCastCols(string tableName)
         {
@@ -72,6 +73,7 @@ namespace SpacetimeDB.Types
             Deflects = new global::SpacetimeDB.Col<JingCast, JingMove>(tableName, "deflects");
             Voice = new global::SpacetimeDB.Col<JingCast, string>(tableName, "voice");
             CreatedAt = new global::SpacetimeDB.Col<JingCast, SpacetimeDB.Timestamp>(tableName, "created_at");
+            SecondaryCostEsms = new global::SpacetimeDB.Col<JingCast, byte>(tableName, "secondary_cost_esms");
         }
     }
 

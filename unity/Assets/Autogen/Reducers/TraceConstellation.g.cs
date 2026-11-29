@@ -12,12 +12,12 @@ namespace SpacetimeDB.Types
 {
     public sealed partial class RemoteReducers : RemoteBase
     {
-        public delegate void TraceConstellationHandler(ReducerEventContext ctx, ushort constellationId, string evmAddress);
+        public delegate void TraceConstellationHandler(ReducerEventContext ctx, ushort constellationId, string solanaPubkey);
         public event TraceConstellationHandler? OnTraceConstellation;
 
-        public void TraceConstellation(ushort constellationId, string evmAddress)
+        public void TraceConstellation(ushort constellationId, string solanaPubkey)
         {
-            conn.InternalCallReducer(new Reducer.TraceConstellation(constellationId, evmAddress));
+            conn.InternalCallReducer(new Reducer.TraceConstellation(constellationId, solanaPubkey));
         }
 
         public bool InvokeTraceConstellation(ReducerEventContext ctx, Reducer.TraceConstellation args)
@@ -37,7 +37,7 @@ namespace SpacetimeDB.Types
             OnTraceConstellation(
                 ctx,
                 args.ConstellationId,
-                args.EvmAddress
+                args.SolanaPubkey
             );
             return true;
         }
@@ -51,21 +51,21 @@ namespace SpacetimeDB.Types
         {
             [DataMember(Name = "constellation_id")]
             public ushort ConstellationId;
-            [DataMember(Name = "evm_address")]
-            public string EvmAddress;
+            [DataMember(Name = "solana_pubkey")]
+            public string SolanaPubkey;
 
             public TraceConstellation(
                 ushort ConstellationId,
-                string EvmAddress
+                string SolanaPubkey
             )
             {
                 this.ConstellationId = ConstellationId;
-                this.EvmAddress = EvmAddress;
+                this.SolanaPubkey = SolanaPubkey;
             }
 
             public TraceConstellation()
             {
-                this.EvmAddress = "";
+                this.SolanaPubkey = "";
             }
 
             string IReducerArgs.ReducerName => "trace_constellation";

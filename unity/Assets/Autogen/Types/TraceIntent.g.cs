@@ -27,6 +27,8 @@ namespace SpacetimeDB.Types
         public bool Attested;
         [DataMember(Name = "created_at")]
         public SpacetimeDB.Timestamp CreatedAt;
+        [DataMember(Name = "solana_pubkey")]
+        public string? SolanaPubkey;
 
         public TraceIntent(
             ulong IntentId,
@@ -35,7 +37,8 @@ namespace SpacetimeDB.Types
             ushort ConstellationId,
             ushort VisibleStars,
             bool Attested,
-            SpacetimeDB.Timestamp CreatedAt
+            SpacetimeDB.Timestamp CreatedAt,
+            string? SolanaPubkey
         )
         {
             this.IntentId = IntentId;
@@ -45,6 +48,7 @@ namespace SpacetimeDB.Types
             this.VisibleStars = VisibleStars;
             this.Attested = Attested;
             this.CreatedAt = CreatedAt;
+            this.SolanaPubkey = SolanaPubkey;
         }
 
         public TraceIntent()

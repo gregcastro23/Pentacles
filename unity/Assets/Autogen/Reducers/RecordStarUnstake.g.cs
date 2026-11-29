@@ -12,12 +12,12 @@ namespace SpacetimeDB.Types
 {
     public sealed partial class RemoteReducers : RemoteBase
     {
-        public delegate void RecordStarUnstakeHandler(ReducerEventContext ctx, ulong stakeId);
+        public delegate void RecordStarUnstakeHandler(ReducerEventContext ctx, SpacetimeDB.Types.BridgeChain chain, string txHash, string stakerPubkey, uint starId, ulong principalUsdc, ulong positionPrincipal);
         public event RecordStarUnstakeHandler? OnRecordStarUnstake;
 
-        public void RecordStarUnstake(ulong stakeId)
+        public void RecordStarUnstake(SpacetimeDB.Types.BridgeChain chain, string txHash, string stakerPubkey, uint starId, ulong principalUsdc, ulong positionPrincipal)
         {
-            conn.InternalCallReducer(new Reducer.RecordStarUnstake(stakeId));
+            conn.InternalCallReducer(new Reducer.RecordStarUnstake(chain, txHash, stakerPubkey, starId, principalUsdc, positionPrincipal));
         }
 
         public bool InvokeRecordStarUnstake(ReducerEventContext ctx, Reducer.RecordStarUnstake args)
@@ -36,7 +36,12 @@ namespace SpacetimeDB.Types
             }
             OnRecordStarUnstake(
                 ctx,
-                args.StakeId
+                args.Chain,
+                args.TxHash,
+                args.StakerPubkey,
+                args.StarId,
+                args.PrincipalUsdc,
+                args.PositionPrincipal
             );
             return true;
         }
@@ -48,16 +53,40 @@ namespace SpacetimeDB.Types
         [DataContract]
         public sealed partial class RecordStarUnstake : Reducer, IReducerArgs
         {
-            [DataMember(Name = "stake_id")]
-            public ulong StakeId;
+            [DataMember(Name = "chain")]
+            public BridgeChain Chain;
+            [DataMember(Name = "tx_hash")]
+            public string TxHash;
+            [DataMember(Name = "staker_pubkey")]
+            public string StakerPubkey;
+            [DataMember(Name = "star_id")]
+            public uint StarId;
+            [DataMember(Name = "principal_usdc")]
+            public ulong PrincipalUsdc;
+            [DataMember(Name = "position_principal")]
+            public ulong PositionPrincipal;
 
-            public RecordStarUnstake(ulong StakeId)
+            public RecordStarUnstake(
+                BridgeChain Chain,
+                string TxHash,
+                string StakerPubkey,
+                uint StarId,
+                ulong PrincipalUsdc,
+                ulong PositionPrincipal
+            )
             {
-                this.StakeId = StakeId;
+                this.Chain = Chain;
+                this.TxHash = TxHash;
+                this.StakerPubkey = StakerPubkey;
+                this.StarId = StarId;
+                this.PrincipalUsdc = PrincipalUsdc;
+                this.PositionPrincipal = PositionPrincipal;
             }
 
             public RecordStarUnstake()
             {
+                this.TxHash = "";
+                this.StakerPubkey = "";
             }
 
             string IReducerArgs.ReducerName => "record_star_unstake";

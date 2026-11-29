@@ -32,4 +32,5 @@ export default __t.row({
   },
   voice: __t.string(),
   createdAt: __t.timestamp().name("created_at"),
+  secondaryCostEsms: __t.option(__t.u8()).name("secondary_cost_esms"),
 });

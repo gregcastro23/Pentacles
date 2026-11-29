@@ -1225,10 +1225,12 @@ pub struct JingCast {
     pub caster_agent: Option<Planet>,
     pub mv: JingMove,
     pub cost_sacred7: u8,          // Sacred-7 stat index drained
-    pub cost_esms: u8,            // ESMS id drained
+    pub cost_esms: u8,            // Primary ESMS id drained
     pub deflects: Option<JingMove>, // what this cast counters in the thread
     pub voice: String,            // characterful line (agent casts)
     pub created_at: Timestamp,
+    #[default(None::<u8>)]
+    pub secondary_cost_esms: Option<u8>, // Erode also drains Matter; legacy rows stay unknown.
 }
 
 /// The player's Sacred-7 + ESMS consciousness pools a Jing cast drains
@@ -1345,6 +1347,8 @@ pub struct StarStake {
     pub claim_nonce: u64,        // Unique claim nonce assigned during request_yield_claim
     pub staked_at: Timestamp,
     pub last_accrual_at: Timestamp,
+    #[default(None::<Timestamp>)]
+    pub claim_requested_at: Option<Timestamp>, // Independent of the moving accrual clock.
 }
 
 /// Per-star aggregate (shared pool).

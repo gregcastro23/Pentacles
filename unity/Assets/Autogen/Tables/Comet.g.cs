@@ -15,7 +15,7 @@ namespace SpacetimeDB.Types
     {
         public sealed class CometHandle : RemoteTableHandle<EventContext, Comet>
         {
-            protected override string RemoteTableName => "comet";
+            public override string RemoteTableName => "comet";
 
             public sealed class CometIdUniqueIndex : UniqueIndexBase<ushort>
             {

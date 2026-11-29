@@ -15,7 +15,7 @@ namespace SpacetimeDB.Types
     {
         public sealed class WordDuelHandle : RemoteTableHandle<EventContext, WordDuel>
         {
-            protected override string RemoteTableName => "word_duel";
+            public override string RemoteTableName => "word_duel";
 
             public sealed class DuelIdUniqueIndex : UniqueIndexBase<ulong>
             {

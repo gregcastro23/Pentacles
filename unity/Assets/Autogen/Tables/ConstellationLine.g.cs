@@ -15,7 +15,7 @@ namespace SpacetimeDB.Types
     {
         public sealed class ConstellationLineHandle : RemoteTableHandle<EventContext, ConstellationLine>
         {
-            protected override string RemoteTableName => "constellation_line";
+            public override string RemoteTableName => "constellation_line";
 
             public sealed class ConstellationIdIndex : BTreeIndexBase<ushort>
             {

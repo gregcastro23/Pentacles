@@ -37,6 +37,8 @@ namespace SpacetimeDB.Types
         public SpacetimeDB.Timestamp StakedAt;
         [DataMember(Name = "last_accrual_at")]
         public SpacetimeDB.Timestamp LastAccrualAt;
+        [DataMember(Name = "claim_requested_at")]
+        public SpacetimeDB.Timestamp? ClaimRequestedAt;
 
         public StarStake(
             ulong StakeId,
@@ -50,7 +52,8 @@ namespace SpacetimeDB.Types
             U128 PendingEssence,
             ulong ClaimNonce,
             SpacetimeDB.Timestamp StakedAt,
-            SpacetimeDB.Timestamp LastAccrualAt
+            SpacetimeDB.Timestamp LastAccrualAt,
+            SpacetimeDB.Timestamp? ClaimRequestedAt
         )
         {
             this.StakeId = StakeId;
@@ -65,6 +68,7 @@ namespace SpacetimeDB.Types
             this.ClaimNonce = ClaimNonce;
             this.StakedAt = StakedAt;
             this.LastAccrualAt = LastAccrualAt;
+            this.ClaimRequestedAt = ClaimRequestedAt;
         }
 
         public StarStake()

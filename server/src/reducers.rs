@@ -6171,6 +6171,7 @@ pub fn cast_jing(
         mv,
         cost_sacred7: mv.sacred7() as u8,
         cost_esms: mv.esms(),
+        secondary_cost_esms: mv.esms2(),
         deflects: None,
         voice: String::new(),
         created_at: ctx.timestamp,
@@ -6223,6 +6224,7 @@ pub fn counter_jing(ctx: &ReducerContext, duel_id: u64, mv: JingMove) -> Result<
         mv,
         cost_sacred7: mv.sacred7() as u8,
         cost_esms: mv.esms(),
+        secondary_cost_esms: mv.esms2(),
         deflects: Some(last.mv),
         voice: String::new(),
         created_at: ctx.timestamp,
@@ -6274,6 +6276,7 @@ pub fn answer_jing(
         mv: agent_move,
         cost_sacred7: agent_move.sacred7() as u8,
         cost_esms: agent_move.esms(),
+        secondary_cost_esms: agent_move.esms2(),
         deflects: Some(opening),
         voice,
         created_at: ctx.timestamp,
@@ -6369,6 +6372,7 @@ pub fn record_star_stake(
         claimed_essence: 0,
         pending_essence: 0,
         claim_nonce: 0,
+        claim_requested_at: None,
         staked_at: ctx.timestamp,
         last_accrual_at: ctx.timestamp,
     });
@@ -6468,10 +6472,11 @@ pub fn request_yield_claim(
         return Err("No accrued essence available to claim".into());
     }
 
-    let nonce = (stake_id << 16) | 1;
+    let nonce = next_yield_claim_nonce(s.claim_nonce)?;
     s.pending_essence = s.accrued_essence;
     s.accrued_essence = 0;
     s.claim_nonce = nonce;
+    s.claim_requested_at = Some(ctx.timestamp);
 
     ctx.db.star_stake().stake_id().update(s);
     Ok(())
@@ -6520,15 +6525,23 @@ pub fn confirm_yield_claim(
     s.claimed_essence += settled;
     s.accrued_essence += dust;
     s.pending_essence = 0;
-    s.claim_nonce = 0;
+    s.claim_requested_at = None; // Keep the nonce monotonic across settled/cancelled claims.
 
     record_processed(ctx, hash, chain.chain_key(), "claim_yield");
     ctx.db.star_stake().stake_id().update(s);
     Ok(())
 }
 
-/// How long a two-phase claim may stay locked before anyone may release it.
+/// How long a two-phase claim stays locked before its staker may release it.
 const YIELD_CLAIM_LOCK_SECS: i64 = 600;
+
+fn next_yield_claim_nonce(previous: u64) -> Result<u64, String> {
+    previous.checked_add(1).ok_or_else(|| "Yield claim nonce exhausted".to_string())
+}
+
+fn yield_claim_expired(requested_at: Option<Timestamp>, now: Timestamp) -> bool {
+    requested_at.map(|at| elapsed_secs(now, at) >= YIELD_CLAIM_LOCK_SECS).unwrap_or(false)
+}
 
 /// Revert a pending claim back into accrued yield once its lock has expired.
 ///
@@ -6547,15 +6560,12 @@ pub fn cancel_stale_claim(ctx: &ReducerContext, stake_id: u64) -> Result<(), Str
     if s.pending_essence == 0 {
         return Ok(());
     }
-    // The lock starts when the claim was requested; `last_accrual_at` is stamped
-    // by the tick, so the request time is tracked by the accrual clock. The
-    // owner may release immediately to unstick a failed settlement.
-    if ctx.sender() != cfg.owner && elapsed_secs(ctx.timestamp, s.last_accrual_at) < YIELD_CLAIM_LOCK_SECS {
-        return Err("claim is still within its settlement window".into());
+    if ctx.sender() != cfg.owner && !yield_claim_expired(s.claim_requested_at, ctx.timestamp) {
+        return Err("Claim lock has not expired; legacy requests without a timestamp need operator recovery".into());
     }
     s.accrued_essence += s.pending_essence;
     s.pending_essence = 0;
-    s.claim_nonce = 0;
+    s.claim_requested_at = None; // Keep the nonce monotonic across settled/cancelled claims.
     ctx.db.star_stake().stake_id().update(s);
     Ok(())
 }
@@ -6949,6 +6959,7 @@ pub fn admin_agent_record_star_stake(
         claimed_essence: 0,
         pending_essence: 0,
         claim_nonce: 0,
+        claim_requested_at: None,
         staked_at: ctx.timestamp,
         last_accrual_at: ctx.timestamp,
     });
@@ -7087,6 +7098,7 @@ pub fn admin_agent_cast_jing(
         mv,
         cost_sacred7: mv.sacred7() as u8,
         cost_esms: mv.esms(),
+        secondary_cost_esms: mv.esms2(),
         deflects: None,
         voice: String::new(),
         created_at: ctx.timestamp,
@@ -7127,6 +7139,7 @@ pub fn admin_agent_counter_jing(
         mv,
         cost_sacred7: mv.sacred7() as u8,
         cost_esms: mv.esms(),
+        secondary_cost_esms: mv.esms2(),
         deflects: Some(last.mv),
         voice: String::new(),
         created_at: ctx.timestamp,
@@ -7909,6 +7922,7 @@ pub fn transfer_star_stake(
                     claimed_essence: 0,
                     pending_essence: 0,
                     claim_nonce: 0,
+                    claim_requested_at: None,
                     staked_at: ctx.timestamp,
                     last_accrual_at: ctx.timestamp,
                 });
@@ -10109,5 +10123,27 @@ mod tests {
         assert!(super::should_run_full_sky_tick(false, true, false, Some(5)));
         assert!(super::should_run_full_sky_tick(false, false, true, Some(5)));
         assert_eq!(super::WAR_PRUNE_INTERVAL_SECS, 30);
+    }
+}
+
+#[cfg(test)]
+mod claim_lifecycle_tests {
+    use super::*;
+    #[test]
+    fn claim_release_uses_request_time_and_rejects_unknown_legacy_age() {
+        let request = Timestamp::from_micros_since_unix_epoch(1_000_000_000);
+        let before = Timestamp::from_micros_since_unix_epoch(1_599_999_999);
+        let at = Timestamp::from_micros_since_unix_epoch(1_600_000_000);
+        assert!(!yield_claim_expired(Some(request), before));
+        assert!(yield_claim_expired(Some(request), at));
+        assert!(!yield_claim_expired(None, at));
+        assert!(!yield_claim_expired(Some(at), request));
+    }
+    #[test]
+    fn repeated_claims_never_reuse_a_nonce() {
+        let first = next_yield_claim_nonce(0).unwrap();
+        assert_eq!(first, 1);
+        assert_eq!(next_yield_claim_nonce(first).unwrap(), 2);
+        assert!(next_yield_claim_nonce(u64::MAX).is_err());
     }
 }

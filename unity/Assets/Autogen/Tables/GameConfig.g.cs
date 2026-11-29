@@ -15,7 +15,7 @@ namespace SpacetimeDB.Types
     {
         public sealed class GameConfigHandle : RemoteTableHandle<EventContext, GameConfig>
         {
-            protected override string RemoteTableName => "game_config";
+            public override string RemoteTableName => "game_config";
 
             public sealed class IdUniqueIndex : UniqueIndexBase<byte>
             {
