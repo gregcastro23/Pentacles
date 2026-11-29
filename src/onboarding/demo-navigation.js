@@ -8,7 +8,7 @@ export const DEMO_DESTINATIONS = Object.freeze([
   { id:'matches', title:'Recent agent matches', detail:'Learn from shared match recordings and each trick’s results.' },
   { id:'chart', title:'Alchm Chart', detail:'Explore the sky, elemental relationships, and planetary timing.' },
   { id:'stars', title:'Star-Dex', detail:'Browse real stars and their constellations.' },
-  { id:'melds', title:'Meld Map & rules', detail:'Try sample hands and see how card combinations earn Pentacles.' },
+  { id:'melds', title:'Meld Map & rules', detail:'Inspect your paused practice hand or try labeled sample combinations.' },
   { id:'pools', title:'Constellation pools', detail:'Inspect the wider game’s resource pools from the map.' },
   { id:'live', title:'Live melee tables', detail:'Watch the ongoing war. Joining requires a registered live player.' },
   { id:'tutorial', title:'How to play', detail:'Review the rules, agent controls, scoring, and rewards.' },

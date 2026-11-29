@@ -113,7 +113,7 @@ class AlchmChartInstance {
     this._mountDome();
     this.refreshPools();
     if (this.providers.amm && this.providers.amm.onChange) this._unsub.push(this.providers.amm.onChange(() => this.refreshPools()));
-    this._esc = (e) => { if (e.key === "Escape" && !d.pop.hidden) this._closePop(); };
+    this._esc = (e) => { if (!e.defaultPrevented && e.key === "Escape" && !d.pop.hidden) { e.preventDefault(); this._closePop(); } };
     document.addEventListener("keydown", this._esc);
     return this;
   }
@@ -459,17 +459,20 @@ class AlchmChartInstance {
   now() { const n = new Date(); this.state.anchor = new Date(n.getTime()); this.state.date = n; this.recompute(); this.paint(); }
 
   async refreshPools() {
+    const version = this._poolReadVersion = (this._poolReadVersion || 0) + 1;
     const amm = this.providers.amm;
     if (!amm || !amm.readAllPools) { this.state.pools = null; renderPools(this.state.dom.pools, this.state); return; }
     const toNumber = amm.toNumber || ((x) => Number(x));
     try {
       const raw = await amm.readAllPools();
+      if (this._destroyed || version !== this._poolReadVersion) return;
       if (!raw) { this.state.pools = null; renderPools(this.state.dom.pools, this.state); return; }
       const byId = {}; this.poolMeta.forEach((m) => { byId[m.constId] = m; });
       this.state.pools = raw.map((r) => enrichPool(r, byId[r.constId], toNumber));
       renderPools(this.state.dom.pools, this.state);
       this._emit("poolsloaded", this.state.pools);
     } catch (e) {
+      if (this._destroyed || version !== this._poolReadVersion) return;
       console.warn("[AlchmChart] pool read failed", e);
       this.state.pools = (this.poolMeta || []).map((m) => ({ ...m, failed: true }));
       renderPools(this.state.dom.pools, this.state);
@@ -478,19 +481,50 @@ class AlchmChartInstance {
   }
 
   // ── inspector popover ──
+  /** Open the requested constellation, including ID 0. Browsing never trades. */
+  async selectPool(constId, { intent = 'inspect' } = {}) {
+    const id = typeof constId === 'number' || (typeof constId === 'string' && constId.trim()) ? Number(constId) : NaN;
+    if (!Number.isInteger(id) || !this.poolMeta.some(pool => Number(pool.constId) === id)) {
+      this._closePop();
+      throw new Error('That constellation pool is unavailable in this chart.');
+    }
+    this._closeScrubSheet();
+    const selection = { kind: 'pool', constId: id, intent, loading: true };
+    this.state.rightTab = 'pools';
+    this._select(selection);
+    const pop = this.state.dom.pop;
+    pop.querySelector('button')?.focus();
+    pop.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+    await this.refreshPools();
+    if (this._destroyed || this._selection !== selection) return;
+    selection.loading = false;
+    // Keep the focused Close control while asynchronous reserves arrive.
+    pop.querySelector('.ac-pop-body')?.remove();
+    pop.appendChild(this._inspectPool(id, selection));
+  }
+  clearSelection() { this._closePop(); }
   _select(payload) {
+    this._selection = payload;
+    this._selectionFocus = document.activeElement;
     const st = this.state, pop = st.dom.pop;
     clear(pop); pop.hidden = false;
     const close = h("button", { class: "ac-pop-close", text: "✕", "aria-label": "Close", onclick: () => this._closePop() });
     let body;
     if (payload.kind === "body") body = this._inspectBody(payload.pos);
     else if (payload.kind === "aspect") body = this._inspectAspect(payload);
-    else if (payload.kind === "pool") body = this._inspectPool(payload.constId);
+    else if (payload.kind === "pool") body = this._inspectPool(payload.constId, payload);
     pop.appendChild(close); pop.appendChild(body);
     if (this.opts.onSelect) this.opts.onSelect(payload);
     this._emit("select", payload);
   }
-  _closePop() { this.state.dom.pop.hidden = true; clear(this.state.dom.pop); }
+  _closePop() {
+    this._selection = null;
+    const pop = this.state.dom.pop;
+    if (!pop) return;
+    const restore = pop.contains(document.activeElement);
+    pop.hidden = true; clear(pop);
+    if (restore && this._selectionFocus?.isConnected) this._selectionFocus.focus();
+  }
   _inspectBody(p) {
     const w = (this.state.smes.weights || {})[p.body];
     const esms = this.state.esms;
@@ -537,11 +571,11 @@ class AlchmChartInstance {
       h("div", { class: "ac-pop-row ac-dim", text: `influence ${Math.round(a.influence * 100)}%` }),
     ]);
   }
-  _inspectPool(id) {
+  _inspectPool(id, { intent, loading = false } = {}) {
     const st = this.state;
-    const meta = st.poolMeta.find((m) => m.constId === id) || {};
+    const meta = st.poolMeta.find((m) => Number(m.constId) === Number(id)) || {};
     const pr = st.pressures[id] || {};
-    const live = (st.pools || []).find((p) => p.constId === id);
+    const live = (st.pools || []).find((p) => Number(p.constId) === Number(id));
     const esms = st.esms, pair = meta.pair || [0, 3];
     const rows = [
       h("div", { class: "ac-pop-head", text: `${meta.name || meta.abbr || "Pool #" + id}` }),
@@ -549,8 +583,11 @@ class AlchmChartInstance {
       h("div", { class: "ac-pop-row", text: `pressure ${Math.round((pr.pressure || 0) * 100)}%  ·  energy ${(pr.E || 0).toFixed(0)}` }),
       h("div", { class: "ac-pop-row ac-dim", text: `coverage ${Math.round((pr.coverage || 0) * 100)}% · dignity ×${(pr.dignity || 1).toFixed(2)}` }),
     ];
-    if (live && live.failed) rows.push(h("div", { class: "ac-pop-row ac-dim", text: "live reserves unavailable" }));
-    else if (live && live.hasLiq) rows.push(h("div", { class: "ac-pop-row", text: `live depth ${live.aNum.toFixed(1)} / ${live.bNum.toFixed(1)} · spot ${live.spot.toFixed(3)}` }));
+    if (intent === 'seed') rows.push(h('div', { class: 'ac-pop-row', text: 'Pool inspection only. Liquidity seeding is not available in this chart.' }));
+    if (this.providers.amm?.sourceLabel) rows.push(h('div', { class: 'ac-pop-row ac-dim', text: this.providers.amm.sourceLabel }));
+    if (loading) { rows.push(h('div', { class: 'ac-pop-row', role: 'status', text: 'Loading pool reserves…' })); return h('div', { class: 'ac-pop-body' }, rows); }
+    if (!live || live.failed) rows.push(h("div", { class: "ac-pop-row ac-dim", text: "pool reserves unavailable" }));
+    else if (live.hasLiq) rows.push(h("div", { class: "ac-pop-row", text: `depth ${live.aNum.toFixed(1)} / ${live.bNum.toFixed(1)} · spot ${live.spot.toFixed(3)}` }));
     else if (live) rows.push(h("div", { class: "ac-pop-row ac-dim", text: "unseeded — no liquidity yet" }));
     const swap = h("div", { class: "ac-swap" });
     rows.push(swap);
@@ -579,7 +616,7 @@ class AlchmChartInstance {
     ]));
     if (b0.num <= 0 && b1.num <= 0) {
       box.appendChild(h("div", { class: "ac-pop-trade ac-dim", text: earn }));
-      if (!caps.sponsored) box.appendChild(h("div", { class: "ac-pop-row ac-dim", text: "Sponsored swaps off — set VITE_BUNDLER_URL." }));
+      if (!caps.sponsored) box.appendChild(h("div", { class: "ac-pop-row ac-dim", text: "Swaps are unavailable in this chart." }));
       return;
     }
     if (!live || !live.hasLiq) { box.appendChild(h("div", { class: "ac-pop-row ac-dim", text: "Pool unseeded — no liquidity to trade into yet." })); return; }
@@ -620,7 +657,7 @@ class AlchmChartInstance {
     };
     box.appendChild(h("div", { class: "ac-swap-row" }, [dir, amt, btn]));
     box.appendChild(quoteLine);
-    if (!caps.sponsored) note.textContent = "Sponsored swaps off — set VITE_BUNDLER_URL to enable gasless trading.";
+    if (!caps.sponsored) note.textContent = "Swaps are unavailable in this chart.";
     box.appendChild(note);
     paint();
     quoteLine.textContent = `balance ${(balances[st.inId] || { num: 0 }).num.toFixed(2)}`;

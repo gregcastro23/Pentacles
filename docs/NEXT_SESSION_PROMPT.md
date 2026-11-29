@@ -1,6 +1,6 @@
 # Prompt — Next Development Session
 
-PR: [#77 — Demo-first melee, match review, and card exploration](https://github.com/gregcastro23/Pentacles/pull/77). Branch: `codex/demo-first-melee-review`, targeting `main`. The original workspace remains preserved on its existing branch.
+Baseline: [#77 — Demo-first melee, match review, and card exploration](https://github.com/gregcastro23/Pentacles/pull/77) merged into `main` as `25af54a` on 2026-11-28. The original workspace remains preserved; new PRs are prepared in an isolated checkout from current main.
 
 Updated 2026-11-28. Continue work in `/Users/cookingwithcastro/Desktop/Spacetimedbhackathon/Pentacles`.
 
@@ -33,13 +33,26 @@ Read these first rather than repeating the initial audit:
 - The card inspector uses the current referee and frozen round ladder for melee readings. Do not use the static registry’s trick power as authority; the Fool is the Excuse and cannot win. Face-down cards reveal no identity/readings. Roman-rank generated Majors and the Fool now have correct training-deck names/artwork; inspecting does not mutate the deal.
 - Procedural historical likenesses, portrait faces, faction styling, customizable player vessels, foot rings, traversal, and clash choreography already exist. See the Court docs and source before adding a new asset pipeline. A loader/fallback path is not evidence that a full external humanoid asset catalog exists.
 
-## Release and verification evidence
+## Local navigation adapter follow-up — 2026-11-28
+
+The first continuation slice is implemented and prepared on `codex/exploration-adapters` for a follow-up PR against merged main. It has not been deployed. Preserve the original workspace dirty tree on its old `main`.
+
+- Pool Swap/Seed now carry `constId` (including 0) and intent into `AlchmChart.selectPool()`. The selected constellation is visible while reserves load; stale responses cannot replace a newer selection or reopen a closed inspector. Seed explicitly says inspection only. Simulated reserves are labeled separately from the training wallet, and unavailable swaps say so.
+- `Pentacles.dex` now exposes a stable navigation bridge before the optional Pools UI loads. Lazy DEX loading adds its exports without mutating the read-only module namespace or losing navigation. Production smoke checks cover both phases.
+- Meld Map consumes `readPracticeHand()` through an injected source instead of `window.melee`. It shows only the human's remaining cards and frozen deal ladder, with a detached copy and unchanged starting meld score. Samples are labeled; an explicitly requested unavailable practice hand never silently becomes a sample. Opening from practice parks the same deal. Keyboard sample switching retains focus; Escape closes and returns focus.
+- Full `test:client` passed during this follow-up. Final `test:onboarding` passed 67 tests / 839 assertions, including six adapter tests / 41 assertions. Production build and smoke passed after the final DEX bridge fix; existing bundle warnings remain. No server, parity, or deployment checks were rerun for these frontend-only edits.
+- Built-browser acceptance played one card, inspected the eleven remaining cards in Meld Map, switched samples and returned, browsed the chart, and resumed the same hand with 23.0000 total E/S/M/S, 0.2500 reserved Demo Pentacles and a 1.5000 pot. A 390×844 layout check covered Meld Map and the pool inspector; an 844×390 check covered a 650 ms card hold, keyboard paging and focus return without playing another card. A temporary route harness verified first-open Swap(0) → Orion and reused Seed(2) → Cassiopeia. Test reservations were explicitly refunded/recovered afterward.
+- The top-level browser check had no console errors. The iframe-only route harness logged an unlocated `MutationObserver.observe` non-Node error, including on the final run; navigation still passed. Its source was not established, so do not describe all browser logs as clean. The temporary harness is removed from build output.
+
+See `tests/exploration-adapters.test.ts`, `src/alchm-chart/practice-hand.js`, and [DEMO_SITE_FLOW.md](DEMO_SITE_FLOW.md) for the implementation boundaries and remaining acceptance work.
+
+## Prior release and verification evidence
 
 Latest frontend: [pentacles.alchm.kitchen](https://pentacles.alchm.kitchen/) and [pentacles.vercel.app](https://pentacles.vercel.app/), deployment `dpl_51TPnSZzyu9LPq8FBocSE7gP5S25`. Both returned the tested HTML SHA-256 `0026c16d8e84f65bad623f32516911e28454d66df6ed37bf51328c6986ae8b79` and all five existing security headers. `CARD_INSPECTION.md` records production navigation checks. No live player was registered, queued, fused, or reassigned during the latest browser acceptance.
 
 The compatible replay/reward module was published on 2026-11-27; see `BOARD_ROUND_REPLAY.md` for natural historical-match acceptance and module evidence. Its rollout supersedes older local-only wording in `HUMAN_MULTIPLAYER.md`. The latest card/zone frontend releases did not republish the database. A fresh two-human production match still has not been accepted end to end.
 
-Checks run in this session include the full client suite, production build/smoke, 50 focused card/navigation tests, generated training-deck tests, 139 Rust tests (one existing ignored harness), 420 JS/Rust parity cases, and a release WASM build. The complete CI-equivalent `test:all` result is recorded in the PR. Do not copy old test counts as current assertions.
+Checks from the prior release session include the full client suite, production build/smoke, 50 focused card/navigation tests, generated training-deck tests, 139 Rust tests (one existing ignored harness), 420 JS/Rust parity cases, and a release WASM build. The complete CI-equivalent `test:all` result is recorded in the PR. Do not copy old test counts as current assertions.
 
 PR #77 CI exposed an order-dependent test leak: a bridge settlement left authoritative seal tiers in the shared `liveWalletSync` cache, so a later Court test mounted an avatar with 11 shards while expecting the untouched 12-shard fixture. The fixture itself was not mutated and production cache rehydration was correct. Both test suites now reset the cache before/after each test. `test:court:isolation` runs the real bridge/Court suites with seed 7 and is included in `test:court`; keep that regression rather than lowering the shard expectation or pinning CI to an older Bun.
 
@@ -59,7 +72,7 @@ cargo build --locked --offline --release --target wasm32-unknown-unknown --manif
 
 ## Next useful slices
 
-1. **Finish the two known navigation adapters.** Pool Swap/Seed passes `constId` into `openAlchmChart`, but the wrapper ignores it. Carry the requested pool into the chart or label the destination honestly. Meld Map’s “Live Game Hand” still reads legacy `window.melee`; use an explicit read-only adapter to the current practice hand and keep sample-hand labeling truthful. Preserve the paused deal and wallet throughout both routes.
+1. **Review and integrate the local navigation adapters.** The two adapters are now implemented and locally verified above. Inspect the scoped diff before integrating or releasing the follow-up PR. A separate content audit should reconcile the remaining legacy Meld Rules & Math text and the Pools panel's sample receipt / star-ID assumptions with current gameplay; the adapter fix does not establish those broader claims.
 2. **Continue device and accessibility acceptance.** Check mouse/touch hold versus scroll/drag, keyboard card paging and focus return during live repaint, small-height screens, and navigating between review, Court, deck, setup, and the original practice round. Do not let inspection submit a card, fuse copies, equip a card, or create another entry.
 3. **Complete production multiplayer acceptance separately.** Use designated test identities and explicit queue/deal actions; verify private hand visibility, human turn grace, reconnect, result recording, and requeue. Historical-agent archives do not prove the production human loop. Do not silently register or play using the user’s identity.
 4. **Measure startup and rendering before optimizing.** Capture first meaningful interaction, CPU/GPU/render counts, and modest-phone behavior. Preserve shared Three.js assets, offscreen budgets, and reduced motion. The large main bundle is an observed warning, not an invented performance diagnosis.

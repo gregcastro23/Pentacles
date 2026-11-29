@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from 'bun:test';
-import { STAR_STAKE_VIEW, readClaimableStarStake } from '../src/net/star-stake.js';
+import { STAR_STAKE_VIEW, readClaimableStarStake, readOwnStarStakes } from '../src/net/star-stake.js';
 import { tables } from '../src/module_bindings';
 
 const ME = '0x' + 'ab'.repeat(32);
@@ -89,6 +89,14 @@ describe('readClaimableStarStake', () => {
   test('the view is available to the WebSocket generated bindings', () => {
     expect(Object.hasOwn(tables, 'myStarStake')).toBe(true);
   });
+
+  test('an identity change while loading never returns the previous player’s positions', async () => {
+    const c = new FakeClient();
+    const pending = readOwnStarStakes(c);
+    c.identity = OTHER;
+    expect(await pending).toBeNull();
+    expect(c.listeners.size).toBe(0);
+  });
 });
 
 // Exercise the actual UI action; chain/browser setup is irrelevant to locking
@@ -115,7 +123,7 @@ mock.module('../src/net/spacetime.js', () => ({ default: {} }));
 
 const originalWindow = globalThis.window;
 globalThis.window = {} as Window & typeof globalThis;
-const { claimYield } = await import('../src/web3/pools-ui.js');
+const { claimYield, renderPoolsPanel, transfer, trade } = await import('../src/web3/pools-ui.js');
 globalThis.window = originalWindow;
 
 describe('claimYield', () => {
@@ -147,12 +155,38 @@ describe('claimYield', () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(calls).toEqual([{ stakeId: 9007199254740993n }]);
       expect(queries).toEqual([]);
-      expect(c.subscribed).toEqual([STAR_STAKE_VIEW]);
+      expect(c.subscribed).toEqual([STAR_STAKE_VIEW, STAR_STAKE_VIEW]); // action plus fresh position snapshot
       expect(c.listeners.size).toBe(0);
-      expect(messages).toContain('Yield locked. The attestor will mint and settle it shortly.');
+      expect(messages).toContain('Yield locked; settlement is pending, not confirmed. Refresh positions to check its status.');
     } finally {
       globalThis.window = previousWindow;
       globalThis.document = previousDocument;
     }
   });
+});
+
+test('Pools shows owned ledger amounts without sample financial claims', async () => {
+  const previousWindow = globalThis.window, previousDocument = globalThis.document;
+  try {
+    const c = new FakeClient(); c.applied = true;
+    c.rows = [{ ...stake, stake_id: '9007199254740993', star_id: 32349, element: 1, principal_usdc: '123456789', pending_essence: '2000000000000000000' }, { ...stake, staker: OTHER, principal_usdc: '999000000' }];
+    const host = { innerHTML: '' }, messages: string[] = [];
+    globalThis.window = { Pentacles: { net: c }, PentaclesSky: { CONSTELLATIONS: [{ id: 0, name: 'Orion' }] }, toast: (message: string) => messages.push(message) } as any;
+    globalThis.document = { getElementById: (id: string) => id === 'star-stakes-panel' ? host : null } as any;
+    await renderPoolsPanel();
+    expect(host.innerHTML).toContain('123.456789 USDC');
+    expect(host.innerHTML).toContain('2 ESMS');
+    expect(host.innerHTML).toContain("cancelClaim('9007199254740993')");
+    expect(host.innerHTML).toContain('unstake(32349)');
+    expect(host.innerHTML).not.toContain('stake(0)');
+    expect(host.innerHTML).not.toContain('999');
+    expect(host.innerHTML).not.toContain('12.5%');
+    await transfer(); trade();
+    expect(messages).toEqual(['Per-position liquid receipt transfers are unavailable.', 'Liquid star receipt trading is unavailable.']);
+    c.rows = []; await renderPoolsPanel();
+    expect(host.innerHTML).toContain('No recorded star stakes.');
+    c.isLive = false; await renderPoolsPanel();
+    expect(host.innerHTML).toContain('No balances are assumed.');
+    expect(host.innerHTML).not.toContain('123.456789');
+  } finally { globalThis.window = previousWindow; globalThis.document = previousDocument; }
 });

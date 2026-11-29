@@ -23,7 +23,7 @@
     "test:war": "bun scripts/war-table.test.mjs && bun scripts/agent-round-tracking.test.mjs && bun test tests/war-ledger.test.ts tests/live-standings.test.ts tests/live-multiplayer.test.ts",
     "test:decan": "bun scripts/decan-authority.test.mjs",
     "test:views": "bun test tests/oracle-ask.test.ts tests/jing-pool.test.ts tests/natal-chart.test.ts tests/star-stake.test.ts tests/trace-attestation.test.ts",
-    "test:jing": "bun test tests/jing-costs.test.ts",
+    "test:jing": "bun test tests/jing-costs.test.ts tests/zone-flux.test.ts",
     "test:routing": "bun scripts/gate-routing.test.mjs",
     "test:warmodel": "node src/alchm-chart/__tests__/war-model.test.js",
     "test:tarot": "bun scripts/tarot-card-rendering.test.mjs && node scripts/deck-card-lookup.test.mjs",
@@ -40,7 +40,7 @@
     "audit:cards": "bun scripts/verify-card-art-completeness.mjs",
     "deck:generate": "bun scripts/generate-tarot-deck.mjs",
     "test:ratings": "bun test tests/agent-rating-feed.test.ts tests/spacetime-client.test.ts",
-    "test:onboarding": "bun test tests/onboarding.test.ts tests/player-setup.test.ts tests/quick-start.test.ts tests/player-avatar.test.ts tests/demo-navigation.test.ts tests/demo-round-navigation.test.ts tests/my-pentacles-demo.test.ts",
+    "test:onboarding": "bun test tests/onboarding.test.ts tests/player-setup.test.ts tests/quick-start.test.ts tests/player-avatar.test.ts tests/demo-navigation.test.ts tests/demo-round-navigation.test.ts tests/my-pentacles-demo.test.ts tests/exploration-adapters.test.ts",
     "test:court:isolation": "bun test --randomize --seed=7 tests/spacetimedb-bridge.test.ts tests/court-timeline.test.ts"
   },
   "devDependencies": {

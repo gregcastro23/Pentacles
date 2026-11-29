@@ -167,6 +167,16 @@ if (typeof globalThis.window.quickJoinZoneRound !== 'function') {
 if (typeof globalThis.window.openAlchmChart !== 'function') {
   throw new Error('window.openAlchmChart was not registered on window!')
 }
+for (const action of ['openSwap', 'openSeed', 'closeDrawer']) {
+  if (typeof globalThis.window.Pentacles?.dex?.[action] !== 'function') {
+    throw new Error(`Pentacles.dex.${action} must be registered before the Pools panel loads`)
+  }
+}
+const dexBridge = globalThis.window.Pentacles.dex
+const dexModule = await globalThis.window.Pentacles.getDex()
+if (globalThis.window.Pentacles.dex !== dexBridge || dexBridge.readAllPools !== dexModule.readAllPools || typeof dexBridge.openSwap !== 'function') {
+  throw new Error('Lazy DEX loading must preserve navigation and expose the DEX API')
+}
 if (typeof globalThis.window.checkAndNotifyDailyLoginReward !== 'function') {
   throw new Error('window.checkAndNotifyDailyLoginReward was not registered on window!')
 }

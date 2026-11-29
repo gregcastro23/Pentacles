@@ -31,6 +31,7 @@ import './onboarding/demo-navigation.css'
 import { createZoneGuide } from './onboarding/zone-guide-view.js'
 import './onboarding/zone-guide.css'
 import { getDemoSession } from './alchm-chart/demo-session.js'
+import { readPracticeHand } from './alchm-chart/practice-hand.js'
 import { practiceCardsForSetup, consentAwarePlayerStorage } from './onboarding/player-setup.js'
 import { createPlayerGuide } from './lib/agents/player-guide.ts'
 import deploy from './net/deploy.js'
@@ -143,19 +144,28 @@ Pentacles.wallet = wallet
 
 // ── ✦ Alchm Chart: the embeddable SMES landscape, mounted into a full-screen overlay ──
 let _dex = null
+// Keep navigation available before lazy DEX loading; module namespaces are read-only.
+const dexBridge = {
+  openSwap: constId => openAlchmChart(constId, { intent: 'swap' }),
+  openSeed: constId => openAlchmChart(constId, { intent: 'seed' }),
+  closeDrawer: closeAlchmChart,
+}
 Pentacles.getDex = async () => {
-  if (!_dex) _dex = await import('./web3/dex.js')
+  if (!_dex) {
+    _dex = await import('./web3/dex.js')
+    Object.assign(dexBridge, _dex)
+  }
   return _dex
 }
 Object.defineProperty(Pentacles, 'dex', {
   get() {
-    if (!_dex) import('./web3/dex.js').then((m) => { _dex = m }).catch(() => {})
-    return _dex
+    if (!_dex) Pentacles.getDex().catch(() => {})
+    return dexBridge
   },
   configurable: true,
 })
 
-let acEsc = null
+let acEsc = null, acMountPromise = null, acOpenVersion = 0, acReturnFocus = null
 function acObserver() {
   const o = window.state && window.state.observer
   return o && Number.isFinite(o.lat) ? { lat: o.lat, lon: o.lon } : { lat: 40.7128, lon: -74.006 }
@@ -182,6 +192,7 @@ async function acProviders() {
       lonAt: (body, date) => (sky.lonAt ? sky.lonAt(body, date) : 0),
     },
     amm: {
+      sourceLabel: 'Simulated pool reserves · separate from your training wallet',
       readAllPools: () => dexModule.readAllPools(),
       toNumber: (raw) => {
         try { return Number(raw ?? 0) / (10 ** ESMS_DECIMALS) } catch { return 0 }
@@ -205,45 +216,60 @@ async function acProviders() {
   }
 }
 
-async function openAlchmChart() {
+async function openAlchmChart(constId = null, { intent = 'inspect' } = {}) {
   const ov = document.getElementById('alchm-overlay')
   const host = document.getElementById('alchm-chart-host')
   if (!ov || !host) return
+  if (warInst?._meleeView?.instance?.table?.isPractice) parkDemoRound()
+  const version = ++acOpenVersion
+  if (!ov.classList.contains('is-open')) acReturnFocus = document.activeElement
   try {
     if (!Pentacles.chart) {
-      const providers = await acProviders()
-      Pentacles.chart = AlchmChart.create({
-        el: host,
-        providers,
-        pools: (window.PentaclesSky || {}).CONSTELLATIONS,
-        observer: acObserver(),
-        // "Add birth chart" CTA (natal empty state) → close chart, open onboarding.
-        onRequestNatal: () => {
-          closeAlchmChart()
-          Pentacles.playerSetup?.open()
-        },
-      })
-      Pentacles.chart.mount()
+      acMountPromise ??= (async () => {
+        const providers = await acProviders()
+        const chart = AlchmChart.create({
+          el: host, providers,
+          pools: (window.PentaclesSky || {}).CONSTELLATIONS,
+          observer: acObserver(),
+          onRequestNatal: () => { closeAlchmChart(); Pentacles.playerSetup?.open() },
+        })
+        try { chart.mount(); Pentacles.chart = chart }
+        catch (error) { chart.destroy(); throw error }
+      })().finally(() => { acMountPromise = null })
+      await acMountPromise
     } else {
       Pentacles.chart.update({ date: new Date(), observer: acObserver() })
       Pentacles.chart.refreshPools()
     }
   } catch (e) {
+    if (version !== acOpenVersion) return
     console.error('[Pentacles] Alchm Chart failed to mount', e)
     if (window.toast) window.toast('Alchm Chart failed to open — see console.', { type: 'error' })
     return
   }
+  if (version !== acOpenVersion) return
   ov.classList.add('is-open')
   document.body.classList.add('alchm-open')
   ov.onclick = (e) => { if (e.target === ov) closeAlchmChart() }
-  acEsc = (e) => { if (e.key === 'Escape') closeAlchmChart() }
+  if (acEsc) document.removeEventListener('keydown', acEsc)
+  acEsc = (e) => { if (!e.defaultPrevented && e.key === 'Escape') closeAlchmChart() }
   document.addEventListener('keydown', acEsc)
+  if (constId !== null && constId !== undefined) {
+    if (!ov.contains(document.activeElement)) ov.querySelector('button')?.focus()
+    try { await Pentacles.chart.selectPool(constId, { intent }) }
+    catch (error) { toast(error.message, { type: 'error' }) }
+  } else ov.querySelector('button')?.focus()
 }
 function closeAlchmChart() {
+  ++acOpenVersion
+  Pentacles.chart?.clearSelection()
   const ov = document.getElementById('alchm-overlay')
+  const wasOpen = ov?.classList.contains('is-open')
   if (ov) ov.classList.remove('is-open')
   document.body.classList.remove('alchm-open')
   if (acEsc) { document.removeEventListener('keydown', acEsc); acEsc = null }
+  if (wasOpen && acReturnFocus?.isConnected) acReturnFocus.focus()
+  acReturnFocus = null
 }
 window.openAlchmChart = openAlchmChart
 window.closeAlchmChart = closeAlchmChart
@@ -255,6 +281,10 @@ let warInst = null, warEsc = null, warReturnFocus = null, warOnClose = null
 let welcomeGuide = null, siteGuide = null
 let demoNavigation = null, pausedDemo = null
 let zoneGuide = null
+window.MeldMapUI?.setPracticeSource({
+  onOpen: () => { if (warInst?._meleeView?.instance?.table?.isPractice) parkDemoRound() },
+  read: () => readPracticeHand(pausedDemo?.table),
+})
 /** The local player's faction idx (0–9), or null — read from the classic app state. */
 function warMyFaction() {
   try {
@@ -876,22 +906,19 @@ function boot() {
   Pentacles.esmsHud = initEsmsHud()
   wallet.tryReconnect().catch(() => {})
 
-  // Constellation DEX: lazy-load Pools UI on tab activation or when tab-pools is active
+  // Both the tab and demo-hub navigation use the classic switchTab boundary.
+  // Keep account positions separate from the classic sky refresh renderer.
+  let poolsModule;
   const loadPoolsUI = () => {
-    import('./web3/pools-ui.js')
-      .then((m) => {
-        m.installPoolsUI()
-        m.renderPoolsPanel?.()
-      })
-      .catch((e) => console.warn('[Pentacles] Pools UI failed to load', e))
-  }
-  const poolsTabBtn = document.querySelector('[data-tab="tab-pools"]')
-  if (poolsTabBtn) {
-    poolsTabBtn.addEventListener('click', loadPoolsUI, { once: true })
-  }
-  if (document.getElementById('tab-pools')?.classList.contains('active')) {
-    loadPoolsUI()
-  }
+    poolsModule ||= import('./web3/pools-ui.js').catch(error => {
+      poolsModule = null;
+      throw error;
+    });
+    poolsModule.then(m => m.renderPoolsPanel())
+      .catch(e => console.warn('[Pentacles] Pools UI failed to load', e));
+  };
+  window.addEventListener('pentacles:pools-open', loadPoolsUI);
+  if (document.getElementById('tab-pools')?.classList.contains('active')) loadPoolsUI();
 
   // Faction Standings + Zones: live from subscribed tables when online, classic
   // local derivation otherwise.

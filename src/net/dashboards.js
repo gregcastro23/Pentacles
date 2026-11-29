@@ -1,4 +1,5 @@
 import { zoneName as zoneTitleById } from '../shared/zone-name.js'
+import { zoneFluxLabel } from '../shared/zone-flux.js'
 // ============================================================
 // Pentacles — live Faction & Zone dashboards (Phase 5)
 // ============================================================
@@ -32,6 +33,15 @@ let meleeQueueCache = null
 let meleeTrickCache = null
 let origLeaderboard = null
 let origZones = null
+let fluxTimer = null
+
+function repaintFluxClocks() {
+  if (document.hidden || !spacetime.isLive) return
+  for (const node of document.querySelectorAll('[data-zone-flux]')) {
+    const zone = zoneCache?.find(row => Number(row.zone_id ?? row.zoneId) === Number(node.dataset.zoneFlux))
+    node.textContent = zoneFluxLabel(zone)
+  }
+}
 
 function normalizeTableState(rawState) {
   if (!rawState) return 'Mustering'
@@ -329,6 +339,7 @@ function renderZonesListLive() {
           <div style="font-size:10px; color:var(--dim); margin-top:2px;">
             Weather: ${WEATHERS[wIdx]} · Favored Suit: ${SIGN_SUITS[zid % 12].toUpperCase()} · control ${control}
           </div>
+          <div class="zone-flux-clock" data-zone-flux="${zid}">${zoneFluxLabel(z)}</div>
           <div style="font-size:10px; color:var(--dim); margin-top:2px;">
             ★ ${stars} stars overhead${held > 0 ? ` · ${held} claimed` : ''}
           </div>
@@ -354,6 +365,7 @@ function repaintIfLive() {
 
 // ---- install ---------------------------------------------------------------
 export function installDashboards() {
+  if (fluxTimer === null) fluxTimer = setInterval(repaintFluxClocks, 1000)
   origLeaderboard = window.renderLeaderboard
   origZones = window.renderZonesList
 
