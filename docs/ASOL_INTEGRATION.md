@@ -26,6 +26,8 @@ node scripts/inspect-solana-readiness.mjs solana:mainnet-beta
 node scripts/star-activation-tree.mjs --catalog /tmp/pentacles-activation.json
 ```
 
+With the compiled ASOL binary and Agave 4.1.1 on the path, run `node scripts/test-asol-validator.mjs /path/to/asol_program.so`. This starts a disposable loopback validator with generated keys. The November 30 rehearsal initialized the vault at 500, activated a star, deposited 1.000000 test USDC, withdrew 0.400000 and 0.600000, recovered the original wallet balance, and closed the empty position. The tested binary's SHA-256 was `7262da6e73b9ed05385a549d7d7d10e54d7da356f99fb35afa2083f8c82e68f4`.
+
 The readiness command verifies the RPC genesis and reads program accounts and the ASOL configuration. The November 29 reading found both programs executable on devnet and neither executable at their expected addresses on mainnet. Compare the deployed binary and vault layout separately before enabling custody. The shipped 8,870-star catalog produces root `0xfecb3bab3b00b8ed2fd436839d7c818a1c237ebd26019ea21427477e98e4f162`. Supply a JSON export of the intended star set in place of `--catalog` if it differs. Keep the manifest alongside its release.
 
 ## Mainnet handover
@@ -35,4 +37,4 @@ The readiness command verifies the RPC genesis and reads program accounts and th
 3. Prepare a JSON object containing public values for `multisig`, `creator`, `currentAdmin`, `currentUpgradeAuthority`, `attestor`, `pauser`, `starRoot`, and the next `transactionIndex` as a decimal string. Optionally supply `vault` to verify its derivation. Run `node scripts/prepare-asol-governance.mjs public-inputs.json unsigned-plan.json`.
 4. Check the finalized mainnet genesis, ASOL binary, program owners, configuration domain, mint and custody ATA, multisig membership and current authorities. The output includes unsigned initialization for a new vault, an admin nomination, and a draft proposal for the vault to accept admin, rotate service keys and set the rate. Existing vaults use the configuration proposal. The mainnet rate is **500 atoms per USDC per day**, or **0.0500 ESMS**. Verify the resulting state before the separate upgrade-authority transfer.
 
-Record the public addresses, executed transaction signatures, confirmed cap and role assignments after the ceremony. The offline plan contains no deployment or approval evidence.
+The ASOL pause authority can set or clear the claims and redemptions flags. If clearing either flag requires a quorum under the launch policy, enforce that restriction before assigning the emergency key. Record the public addresses, executed transaction signatures, confirmed cap and role assignments after the ceremony.
