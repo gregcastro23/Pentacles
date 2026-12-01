@@ -1,5 +1,18 @@
 # Prompt — Next Development Session
 
+## Release handoff for November 30, 2026
+
+Review [PR #78](https://github.com/gregcastro23/Pentacles/pull/78) for gameplay and the legacy account UI, [PR #79](https://github.com/gregcastro23/Pentacles/pull/79) for ledger and Unity, and [PR #80](https://github.com/gregcastro23/Pentacles/pull/80) for ASOL custody and trading. The ASOL branch builds on #78. Review the operational follow-up after the ASOL branch. See the [release backlog](PENDING.md) for the production database, role and approval gates. The sections below preserve the earlier acceptance history.
+
+A local Chromium run exercised the built `e76f48f` client from navigation through opening **Explore demo**. Each profile used three fresh browser contexts, a loopback Vite preview, blocked external HTTP and WebSockets, and Chromium's default motion preference. The table shows medians. The guided interaction includes browser automation and animation time.
+
+| Profile | First contentful paint | Demo guide visible | Cumulative script time | Layout count |
+| --- | ---: | ---: | ---: | ---: |
+| 1440 × 900 desktop, native CPU | 88 ms | 1,637 ms | 175 ms | 20 |
+| 390 × 844 touch viewport, 4× CPU slowdown | 132 ms | 2,340 ms | 460 ms | 27 |
+
+The production build measured 353.30 kB gzipped for main, 184.98 kB for Three and 54.17 kB for the ASOL transaction chunk. Target-phone GPU timing and production network latency still need a device run.
+
 Baseline: [#77 — Demo-first melee, match review, and card exploration](https://github.com/gregcastro23/Pentacles/pull/77) merged into `main` as `25af54a` on 2026-11-28. The original workspace remains preserved; new PRs are prepared in an isolated checkout from current main.
 
 Updated 2026-11-28. Continue work in `/Users/cookingwithcastro/Desktop/Spacetimedbhackathon/Pentacles`.
