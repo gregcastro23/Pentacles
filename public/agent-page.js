@@ -13,7 +13,7 @@
    the simulated chat/jings/pools for the authoritative reducers.
 
    Reuses globals from app.js / client.js (state, POOL_CITIES, switchTab,
-   traceConstellation, state.castWord, renderWordDuel) and the math in
+   openAlchmChart, state.castWord, renderWordDuel) and the math in
    astro-weather.js (window.AstroWeather) + sky.js.
    ============================================================ */
 
@@ -698,27 +698,24 @@
       <div class="ag-pool-row ${c.tradeable ? "open" : ""}">
         <div>
           <div class="ag-pool-name">${inZone ? '<span class="ag-tag">★ in agent\'s zone</span> ' : ""}${esc(c.name)}</div>
-          <div class="ag-pool-pair">${esmsTagLocal(c.pair[0])} ↔ ${esmsTagLocal(c.pair[1])} · <span class="ag-dim">${c.feeBps}bps</span></div>
+          <div class="ag-pool-pair">${esmsTagLocal(c.pair[0])} ↔ ${esmsTagLocal(c.pair[1])}</div>
           <div class="ag-pool-vis ${c.tradeable ? "risen" : "set"}">${c.tradeable ? `● risen — ${c.visibleCount}/${c.visibleThreshold} stars up` : `○ set — ${c.visibleCount}/${c.visibleThreshold} up`}</div>
         </div>
-        <button class="ag-btn ${c.tradeable ? "" : "ghost"}" data-con="${c.id}" ${c.tradeable ? "" : "disabled"}>${c.tradeable ? "Enter ✦" : "Below horizon"}</button>
+        <button class="ag-btn" data-con="${c.id}">Inspect pool</button>
       </div>`).join("");
     host.innerHTML = `
       <div class="ag-pools">
         <div class="ag-jing-h">Pools ${esc(cur.name)} is in</div>
-        <div class="ag-hint">${esc(cur.name)} transits <b>${esc(zoneTxt)}</b>. Pools sharing its zone are starred. "Enter" performs the special preparations — the visibility attestation — then seeds the pool.</div>
+        <div class="ag-hint">${esc(cur.name)} transits <b>${esc(zoneTxt)}</b>. Constellations sharing its zone are starred. Inspect a pair to see its ASOL pool.</div>
         <div class="ag-pool-list">${rows || '<div class="ag-dim">Charting the sky…</div>'}</div>
       </div>`;
     host.querySelectorAll(".ag-btn[data-con]").forEach((b) => { if (!b.disabled) b.onclick = () => enterPool(parseInt(b.dataset.con, 10)); });
   }
 
   function enterPool(id) {
-    // Reuse the existing trace → attestation → seedLiquidity flow. Surface it in
-    // the Pools tab so the user sees the attestation/seed result + status line.
+    if (!window.openAlchmChart) { toastMsg("The pool chart is unavailable.", "error"); return; }
     closeAgentPage();
-    if (typeof switchTab === "function") switchTab("tab-pools");
-    if (typeof window.switchMobileView === "function") window.switchMobileView("hand");
-    if (typeof traceConstellation === "function") setTimeout(() => traceConstellation(id), 60);
+    window.openAlchmChart(id);
   }
 
   // ── exports ────────────────────────────────────────────────────────────────

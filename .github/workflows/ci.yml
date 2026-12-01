@@ -4,7 +4,6 @@ on:
   push:
     branches: [ main ]
   pull_request:
-    branches: [ main ]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -49,6 +48,34 @@ jobs:
       - name: Frontend build check
         run: bun run build
 
+      - name: Run complete tests directory (including fixture isolation)
+        run: bun test tests/
+
       - name: Run All Web & Contract Tests
         run: bun run test:all
 
+      - name: Verify feeder signing with the locked AWS SDK
+        working-directory: feeder
+        run: |
+          bun install --frozen-lockfile
+          bun test solana-signer.test.ts
+
+
+  solana-program:
+    name: Solana Program & IDL
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            programs/pentacles-solana
+            tools/solana-idl
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Solana program unit tests
+        run: cargo test --locked --manifest-path programs/pentacles-solana/Cargo.toml
+      - name: Compile and compare the generated IDL
+        run: node scripts/build-solana-idl.mjs --check

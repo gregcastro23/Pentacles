@@ -39,10 +39,8 @@ declare_id!("7MPHZUmxFcLQiqmhnfvgVtTsMRu7jHdmGzjZbKbECE5R");
 const USDC_UNITS_PER_TOKEN: u128 = 1_000_000;
 const SECONDS_PER_DAY: u128 = 86_400;
 
-/// Maximum allowable yield rate: 100,000.0000 ESMS atoms (4 decimals) per USDC per day.
-/// Derived from 20,000x baseline (5.0000 ESMS/USDC/day) to accommodate extreme
-/// celestial resonance surges (planetary dignity × zone dominance) while preventing
-/// administrative typo overflows (e.g. 1e13).
+/// Protocol ceiling of 10 billion four-decimal atoms (1 million ESMS) per USDC/day.
+/// ASOL mainnet custody uses a separate operational limit of 500 atoms.
 pub const MAX_RATE_ATOMS_PER_USDC_DAY: u64 = 1_000_000_0000;
 
 /// Maximum allowable Merkle proof depth (32 nodes covers 2^32 entries).

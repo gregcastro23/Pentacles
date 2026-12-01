@@ -1,13 +1,13 @@
 // ============================================================
 // Pentacles — Star Staking & Solana Token-2022 Dry-Run Verification
 // ============================================================
-// Executes an end-to-end integration dry-run across:
+// Exercises a simulated accounting model (not on-chain acceptance) for:
 //   1. Cryptographic Identity & Wallet Binding (bind_wallet_address)
 //   2. USDC Star Vault Deposit & Net Principal Accounting (stake_star_usdc)
 //   3. Two-Phase Yield Claim Cycle & Idempotency (request_yield_claim -> confirm_yield_claim)
 //   4. Token-2022 Transfer Hook & Yield Matrix Re-Attribution (transfer_star_stake)
 
-import { assert } from 'node:console'
+import assert from 'node:assert/strict'
 
 console.log('============================================================')
 console.log('✦ Pentacles Star Staking & Token-2022 Dry-Run Verification ✦')

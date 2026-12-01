@@ -6,8 +6,8 @@
 //   ESMS       → AlchmAgentsSolana (`asol_program`) is the sole issuer on every
 //                cluster. Its four Token-2022 mints are PDAs, derived here
 //                rather than configured. Balances are 4-decimal.
-//   StarVault  → `pentacles_solana` keeps its own USDC custody and the starUSDC
-//                transfer hook. This is the only program Pentacles signs for.
+//   StarVault  → ASOL owns new custody (asol-custody.js). Builders below for
+//                pentacles_solana remain only for historical withdrawals.
 //
 // The retired ESMS burn builders are gone. They constructed a plain Token-2022
 // `Burn` with the holder as authority, which cannot work against ASOL's mints:
@@ -17,11 +17,10 @@
 
 import { Buffer } from 'buffer'
 import { Connection, PublicKey, TransactionInstruction } from '@solana/web3.js'
-import { getAssociatedTokenAddressSync, TOKEN_2022_PROGRAM_ID } from '@solana/spl-token'
+import { getAssociatedTokenAddressSync, unpackAccount, TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID } from '@solana/spl-token'
 import {
   ASOL_ESMS_DECIMALS,
   ASOL_PROGRAM_ID,
-  ASOL_REDEEM_DOMAIN,
   CAIP2,
   PENTACLES_PROGRAM_ID,
   asolEsmsMint,
@@ -115,69 +114,26 @@ export async function readSolanaEsmsBalances(playerPublicKey) {
   const owner =
     typeof playerPublicKey === 'string' ? new PublicKey(playerPublicKey) : playerPublicKey
 
-  return Promise.all(
-    getElementMints().map(async (mint) => {
-      try {
-        const ata = getAssociatedTokenAddressSync(mint, owner, false, TOKEN_2022_PROGRAM_ID)
-        const balance = await solanaConnection.getTokenAccountBalance(ata)
-        return BigInt(balance.value.amount)
-      } catch {
-        return 0n
-      }
-    }),
-  )
+  const mints = getElementMints()
+  const addresses = mints.map(mint => getAssociatedTokenAddressSync(mint, owner, true, TOKEN_2022_PROGRAM_ID))
+  const accounts = await solanaConnection.getMultipleAccountsInfo(addresses)
+  if (accounts.length !== addresses.length) throw new Error('Incomplete ASOL balance response')
+  return accounts.map((info, i) => {
+    if (info === null) return 0n
+    const account = unpackAccount(addresses[i], info, TOKEN_2022_PROGRAM_ID)
+    if (!account.owner.equals(owner) || !account.mint.equals(mints[i])) throw new Error('Unexpected ASOL token account')
+    return account.amount
+  })
 }
 
-// ── ASOL redeem authorization ───────────────────────────────────────────────
+export { buildRedeemAuthorizationMessage } from './asol-redeem-message.js'
+import { buildRedeemAuthorizationMessage } from './asol-redeem-message.js'
 
-/**
- * Build the exact message `asol_program.redeem_for_esms` verifies via Ed25519
- * precompile introspection.
- *
- * The holder signs this detached; a relayer submits it and pays the fee, so a
- * player spends ESMS without ever holding SOL. Field order and widths are
- * consensus-critical — the program re-serializes the same layout and compares
- * bytes, so any drift here fails verification rather than misbehaving quietly.
- *
- * Layout: domain tag ‖ program id ‖ cluster domain ‖ holder ‖ order id ‖
- *         4 × u64 amounts (LE) ‖ deadline (u64 LE)
- */
-export function buildRedeemAuthorizationMessage({
-  programId = ASOL_PROGRAM_ID,
-  clusterDomain,
-  holder,
-  orderId,
-  amounts,
-  deadline,
-}) {
-  if (!(clusterDomain instanceof Uint8Array) || clusterDomain.length !== 32) {
-    throw new Error('clusterDomain must be 32 bytes')
-  }
-  if (!Array.isArray(amounts) || amounts.length !== 4) {
-    throw new Error('amounts must hold one value per ESMS element')
-  }
-  const orderBytes = typeof orderId === 'string' ? Buffer.from(orderId.replace(/^0x/, ''), 'hex') : Buffer.from(orderId)
-  if (orderBytes.length !== 32) throw new Error('orderId must be 32 bytes')
-
-  const domain = Buffer.from(ASOL_REDEEM_DOMAIN, 'utf8')
-  const parts = [
-    domain,
-    new PublicKey(programId).toBuffer(),
-    Buffer.from(clusterDomain),
-    new PublicKey(holder).toBuffer(),
-    orderBytes,
-  ]
-  const amountBytes = Buffer.alloc(8 * 4)
-  amounts.forEach((amount, index) => {
-    amountBytes.writeBigUInt64LE(assertU64(amount, `amounts[${index}]`), index * 8)
-  })
-  parts.push(amountBytes)
-
-  const deadlineBytes = Buffer.alloc(8)
-  deadlineBytes.writeBigUInt64LE(assertU64(deadline, 'deadline'), 0)
-  parts.push(deadlineBytes)
-
-  return Buffer.concat(parts)
+/** Resolve the actual mint owner; never treat an RPC failure as an empty balance. */
+export async function readVaultTokenProgram() {
+  const mint = await solanaConnection.getAccountInfo(USDC_MINT, 'confirmed')
+  if (!mint || ![TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID].some(id => id.equals(mint.owner))) throw new Error('USDC mint unavailable or owned by an unsupported token program')
+  return mint.owner
 }
 
 // ── StarVault instructions ──────────────────────────────────────────────────
@@ -192,9 +148,11 @@ export const IX_DISCRIMINATORS = Object.freeze({
   activateStar: [82, 216, 86, 203, 195, 1, 48, 98],
 })
 
-function starVaultKeys({ staker, starId, usdcMint }) {
+function starVaultKeys({ staker, starId, usdcMint, tokenProgram = TOKEN_PROGRAM_ID }) {
   const owner = new PublicKey(staker)
   const mint = usdcMint ? new PublicKey(usdcMint) : USDC_MINT
+  tokenProgram = new PublicKey(tokenProgram)
+  if (![TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID].some(id => id.equals(tokenProgram))) throw new Error('Unsupported USDC token program')
   return {
     mint,
     keys: [
@@ -204,12 +162,12 @@ function starVaultKeys({ staker, starId, usdcMint }) {
       { pubkey: stakePositionPda(starId, owner), isSigner: false, isWritable: true },
       { pubkey: mint, isSigner: false, isWritable: false },
       {
-        pubkey: getAssociatedTokenAddressSync(mint, owner, false, TOKEN_2022_PROGRAM_ID),
+        pubkey: getAssociatedTokenAddressSync(mint, owner, false, tokenProgram),
         isSigner: false,
         isWritable: true,
       },
       { pubkey: starVaultPda(starId), isSigner: false, isWritable: true },
-      { pubkey: TOKEN_2022_PROGRAM_ID, isSigner: false, isWritable: false },
+      { pubkey: tokenProgram, isSigner: false, isWritable: false },
     ],
   }
 }
@@ -223,8 +181,8 @@ function encodeStarVaultData(discriminator, starId, amount) {
 }
 
 /** Stake 6-decimal USDC units into a star vault. */
-export function buildStakeStarInstruction({ staker, starId, amount, usdcMint }) {
-  const { keys } = starVaultKeys({ staker, starId, usdcMint })
+export function buildStakeStarInstruction({ staker, starId, amount, usdcMint, tokenProgram }) {
+  const { keys } = starVaultKeys({ staker, starId, usdcMint, tokenProgram })
   return new TransactionInstruction({
     programId: SOLANA_PROGRAM_ID,
     keys: [...keys, { pubkey: new PublicKey('11111111111111111111111111111111'), isSigner: false, isWritable: false }],
@@ -233,8 +191,8 @@ export function buildStakeStarInstruction({ staker, starId, amount, usdcMint }) 
 }
 
 /** Withdraw staked USDC. Always available — no pause, no admin gate. */
-export function buildUnstakeStarInstruction({ staker, starId, amount, usdcMint }) {
-  const { keys } = starVaultKeys({ staker, starId, usdcMint })
+export function buildUnstakeStarInstruction({ staker, starId, amount, usdcMint, tokenProgram }) {
+  const { keys } = starVaultKeys({ staker, starId, usdcMint, tokenProgram })
   return new TransactionInstruction({
     programId: SOLANA_PROGRAM_ID,
     keys,
@@ -271,4 +229,11 @@ export default {
   starPoolPda,
   starVaultPda,
   stakePositionPda,
+}
+
+/** Explicit spending API. Call only for a durable order already authorized by the holder. */
+export async function redeemSolanaEsms({ wallet, ...order }) {
+  const { redeemThroughAsol, asolEndpoint } = await import('./asol-relayers.js')
+  const endpoint = (import.meta.env.VITE_SOLANA_RELAYER_URL || '').trim() || asolEndpoint(import.meta.env.VITE_ASOL_BASE_URL, 'redeem')
+  return redeemThroughAsol({ ...order, endpoint, connection: solanaConnection, caip2: SOLANA_CAIP2, wallet })
 }

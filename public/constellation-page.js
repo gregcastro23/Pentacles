@@ -2,9 +2,9 @@
    PENTACLES — Constellation Pentacles Page
    ============================================================
    Opens when a constellation cluster is clicked. Shows the figure, its
-   most important (brightest) member stars, the ESMS pool it backs and
-   its live visibility, with two actions: ENTER the pool (the existing
-   trace → attestation → seed flow) and MINT A BLOCK (raise the
+   most important (brightest) member stars, its shared ESMS pair and
+   its local visibility, with two actions: INSPECT the ASOL pool and
+   MINT A BLOCK (raise the
    constellation's resolution by adding the next bright nearby star).
 
    Offline/dual-mode: mint-a-block adds a real catalogue star locally and
@@ -96,14 +96,14 @@
   function render() {
     const id = curId;
     const def = conDef(id);
-    const live = conLive(id) || { tradeable: false, visibleCount: 0, visibleThreshold: def.visibleThreshold, pair: def.pair, feeBps: def.feeBps };
+    const live = conLive(id);
     const ov = document.getElementById("agent-page");
     const stars = memberStars(id);
     const blocks = addedFor(id).length;
     const cand = nextCandidate(id);
-    const visTxt = live.tradeable
-      ? `<span class="cp-risen">● risen — ${live.visibleCount}/${live.visibleThreshold} stars up · pool OPEN</span>`
-      : `<span class="cp-set">○ set — ${live.visibleCount || 0}/${live.visibleThreshold} up · pool closed</span>`;
+    const visTxt = live
+      ? `<span class="${live.tradeable ? "cp-risen" : "cp-set"}">${live.visibleCount} stars above the chart horizon</span>`
+      : '<span class="ag-dim">Local visibility unavailable</span>';
 
     const starRows = stars.map((s, i) => `
       <div class="cp-star ${s.up === false ? "down" : ""}">
@@ -120,7 +120,7 @@
           <span class="ag-glyph" style="color:${ESMS_COLORS[def.pair[0]]}">✶</span>
           <div class="ag-title">
             <div class="ag-name">${esc(def.name)} <span class="ag-kind">${esc(def.abbr)} · constellation pool</span></div>
-            <div class="ag-sub">${esmsTag(def.pair[0])} <span class="ag-dim">↔</span> ${esmsTag(def.pair[1])} · <span class="ag-dim">${def.feeBps}bps</span> · ${visTxt}</div>
+            <div class="ag-sub">${esmsTag(def.pair[0])} <span class="ag-dim">↔</span> ${esmsTag(def.pair[1])} · ${visTxt}</div>
           </div>
         </div>
         <div class="cp-body">
@@ -129,12 +129,11 @@
             <div class="ag-jing-h">Pool</div>
             <div class="cp-pool">
               <div class="cp-pool-row"><span class="ag-dim">Pair</span><span>${esmsTag(def.pair[0])} ↔ ${esmsTag(def.pair[1])}</span></div>
-              <div class="cp-pool-row"><span class="ag-dim">Fee</span><span>${def.feeBps} bps</span></div>
               <div class="cp-pool-row"><span class="ag-dim">Members</span><span>${stars.length} stars${blocks ? ` <span class="ag-tag">+${blocks} minted</span>` : ""}</span></div>
               <div class="cp-pool-row"><span class="ag-dim">Resolution</span><span id="cp-reslevel">level ${blocks}</span></div>
             </div>
             <div id="cp-blocks"></div>
-            <button id="cp-enter" class="ag-btn ${live.tradeable ? "" : "ghost"}" ${live.tradeable ? "" : "disabled"} style="width:100%;margin-top:10px;">${live.tradeable ? "Enter pool with special preparations ✦" : "Below horizon — cannot enter"}</button>
+            <button id="cp-enter" class="ag-btn" style="width:100%;margin-top:10px;">Inspect ASOL pool</button>
             <button id="cp-mint" class="ag-btn" style="width:100%;margin-top:8px;background:transparent;color:var(--gold-bright);border-color:var(--gold);" ${cand ? "" : "disabled"} title="${cand ? "Add " + esc(cand[1]) + " (mag " + cand[4] + ")" : "No nearby star to add"}">⛏ Mint a block — add a star</button>
           </div>
           <div class="cp-right">
@@ -205,10 +204,9 @@
   }
 
   function enterPool(id) {
+    if (!window.openAlchmChart) { toastMsg("The pool chart is unavailable.", "error"); return; }
     close();
-    if (typeof switchTab === "function") switchTab("tab-pools");
-    if (typeof window.switchMobileView === "function") window.switchMobileView("hand");
-    if (typeof traceConstellation === "function") setTimeout(() => traceConstellation(id), 60);
+    window.openAlchmChart(id);
   }
 
   function mintBlock(id) {

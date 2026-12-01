@@ -112,7 +112,11 @@ class AlchmChartInstance {
     this.paint();
     this._mountDome();
     this.refreshPools();
-    if (this.providers.amm && this.providers.amm.onChange) this._unsub.push(this.providers.amm.onChange(() => this.refreshPools()));
+    if (this.providers.amm?.onChange) this._unsub.push(this.providers.amm.onChange(() => {
+      const selection = this._selection;
+      if (selection?.kind === "pool") this.selectPool(selection.constId, { intent: selection.intent });
+      else this.refreshPools();
+    }));
     this._esc = (e) => { if (!e.defaultPrevented && e.key === "Escape" && !d.pop.hidden) { e.preventDefault(); this._closePop(); } };
     document.addEventListener("keydown", this._esc);
     return this;
@@ -589,78 +593,110 @@ class AlchmChartInstance {
     if (!live || live.failed) rows.push(h("div", { class: "ac-pop-row ac-dim", text: "pool reserves unavailable" }));
     else if (live.hasLiq) rows.push(h("div", { class: "ac-pop-row", text: `depth ${live.aNum.toFixed(1)} / ${live.bNum.toFixed(1)} · spot ${live.spot.toFixed(3)}` }));
     else if (live) rows.push(h("div", { class: "ac-pop-row ac-dim", text: "unseeded — no liquidity yet" }));
+    if (!loading && live && !live.failed && Number.isInteger(live.feeBps)) {
+      rows.push(h("div", { class: "ac-pop-row", text: `Pool fee ${live.feeBps / 100}%` }));
+    }
     const swap = h("div", { class: "ac-swap" });
     rows.push(swap);
     this._fillSwap(swap, { pair, live, esms });
     return h("div", { class: "ac-pop-body" }, rows);
   }
 
-  /** Async, balance-gated swap panel. Uses only the injected `trade` provider. */
-  async _fillSwap(box, ctx) {
+  async _fillSwap(box, { pair, live, esms }) {
+    if (!live || live.failed || !live.hasLiq) return;
     const trade = this.providers.trade;
-    const earn = "Trades use in-game ESMS — earn it via daily login grants on the agents & kitchen sites and by completing objectives.";
-    if (!trade) { box.appendChild(h("div", { class: "ac-pop-trade ac-dim", text: earn })); return; }
-    box.appendChild(h("div", { class: "ac-pop-row ac-dim", text: "loading wallet…" }));
-    let balances, caps;
-    try { balances = await trade.esmsBalances(); caps = trade.capabilities(); }
-    catch { clear(box); box.appendChild(h("div", { class: "ac-pop-trade ac-dim", text: earn })); return; }
-    clear(box);
-    const { pair, live, esms } = ctx;
-    const b0 = balances[pair[0]] || { num: 0 }, b1 = balances[pair[1]] || { num: 0 };
-    const addr = (trade.address && trade.address()) || "";
-    const short = addr ? addr.slice(0, 6) + "…" + addr.slice(-4) : "—";
-    box.appendChild(h("div", { class: "ac-swap-head" }, [h("span", { class: "ac-dim", text: "burner " }), h("span", { text: short })]));
-    box.appendChild(h("div", { class: "ac-swap-bal" }, [
-      h("span", { text: `${esms.glyphs[pair[0]]} ${b0.num.toFixed(2)}` }),
-      h("span", { text: `${esms.glyphs[pair[1]]} ${b1.num.toFixed(2)}` }),
-    ]));
-    if (b0.num <= 0 && b1.num <= 0) {
-      box.appendChild(h("div", { class: "ac-pop-trade ac-dim", text: earn }));
-      if (!caps.sponsored) box.appendChild(h("div", { class: "ac-pop-row ac-dim", text: "Swaps are unavailable in this chart." }));
-      return;
+    const message = text => box.appendChild(h("div", { class: "ac-pop-row ac-dim", role: "status", text }));
+    if (!trade) { message("Trading is unavailable in this chart."); return; }
+    const address = trade.address?.();
+    if (!address) { message("Connect a Solana wallet to view trading balances."); return; }
+    box.appendChild(h("div", { class: "ac-swap-head", title: address, text: `Wallet ${address.slice(0, 6)}…${address.slice(-4)}` }));
+    const loading = message("Loading wallet balances…");
+    let balances;
+    try { balances = await trade.esmsBalances(); }
+    catch { loading.textContent = "Wallet balances unavailable."; return; }
+    if (!box.isConnected || address !== trade.address()) return;
+    if (!pair.every(id => typeof balances?.[id]?.raw === "bigint" && typeof balances[id].formatted === "string")) {
+      loading.textContent = "Wallet balances unavailable."; return;
     }
-    if (!live || !live.hasLiq) { box.appendChild(h("div", { class: "ac-pop-row ac-dim", text: "Pool unseeded — no liquidity to trade into yet." })); return; }
-    const outOf = (i) => (i === pair[0] ? pair[1] : pair[0]);
-    const st = { inId: b0.num >= b1.num ? pair[0] : pair[1] };
+    loading.remove();
+    box.appendChild(h("div", { class: "ac-swap-bal" }, pair.map(id =>
+      h("span", { text: `${esms.names[id]} ${balances[id].formatted}` }))));
+    if (!trade.capabilities().canTrade) { message("Swaps are unavailable for this wallet or ASOL endpoint."); return; }
+    if (pair.every(id => balances[id].raw === 0n)) { message("Fund this wallet with either element to swap."); return; }
+
+    let inId = balances[pair[0]].raw > 0n ? pair[0] : pair[1];
+    let reviewed = null, version = 0, submitting = false;
+    const outId = () => inId === pair[0] ? pair[1] : pair[0];
     const dir = h("button", { class: "ac-swap-dir", title: "Flip direction" });
-    const amt = h("input", { class: "ac-swap-amt", type: "number", min: "0", step: "any", placeholder: "amount" });
-    const btn = h("button", { class: "ac-swap-go", text: "Swap" });
-    const quoteLine = h("div", { class: "ac-swap-quote ac-dim", text: "" });
+    const amt = h("input", { class: "ac-swap-amt", type: "text", inputmode: "decimal", placeholder: "amount", "aria-label": "Amount to swap" });
+    const btn = h("button", { class: "ac-swap-go" });
+    const line = h("div", { class: "ac-swap-quote ac-dim", role: "status" });
     const note = h("div", { class: "ac-swap-note ac-dim" });
-    let qto;
-    const paint = () => { dir.textContent = `${esms.glyphs[st.inId]} → ${esms.glyphs[outOf(st.inId)]}`; amt.max = String((balances[st.inId] || { num: 0 }).num); };
-    const doQuote = () => {
-      clearTimeout(qto);
-      qto = setTimeout(async () => {
-        const v = parseFloat(amt.value);
-        if (!(v > 0)) { quoteLine.textContent = `balance ${(balances[st.inId] || { num: 0 }).num.toFixed(2)}`; return; }
-        quoteLine.textContent = "quoting…";
-        const q = await trade.quote(live, st.inId, amt.value).catch(() => null);
-        quoteLine.textContent = q ? `≈ ${q.outNum.toFixed(4)} ${esms.glyphs[outOf(st.inId)]}${q.impact != null ? ` · impact ${(q.impact * 100).toFixed(1)}%` : ""}` : "no quote (pool too thin)";
-      }, 350);
+    const resetQuote = () => {
+      ++version;
+      reviewed = null;
+      line.textContent = "";
+      note.textContent = "";
+      btn.disabled = !amt.value?.trim() || balances[inId].raw === 0n;
+      btn.textContent = "Review quote";
+      dir.textContent = `${esms.names[inId]} → ${esms.names[outId()]}`;
     };
-    dir.onclick = () => { st.inId = outOf(st.inId); paint(); doQuote(); };
-    amt.oninput = doQuote;
-    btn.disabled = !caps.sponsored;
+    dir.onclick = () => { if (!submitting) { inId = outId(); resetQuote(); } };
+    amt.oninput = resetQuote;
     btn.onclick = async () => {
-      const v = parseFloat(amt.value);
-      if (!(v > 0)) return;
-      btn.disabled = true; btn.textContent = "swapping…";
+      if (btn.disabled || submitting || !box.isConnected) return;
+      if (address !== trade.address()) { resetQuote(); line.textContent = "Wallet changed. Reopen this pool."; btn.disabled = true; return; }
+      const { lat, lon } = this.state.observer || {};
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+        resetQuote(); line.textContent = "Select a valid chart observer location."; return;
+      }
+      if (!reviewed) {
+        const request = ++version;
+        btn.disabled = true;
+        btn.textContent = "Quoting…";
+        line.textContent = "";
+        try {
+          const quote = await trade.quote(live, inId, amt.value);
+          if (request !== version || !box.isConnected) return;
+          if (!quote || quote.owner !== trade.address()) throw new Error("Quote unavailable. Review again.");
+          if (quote.inRaw > balances[inId].raw) throw new Error(`Amount exceeds your ${esms.names[inId]} balance.`);
+          const token = esms.names[outId()];
+          line.textContent = `Estimated ${quote.outFormatted} ${token} · Minimum received ${quote.minOutFormatted} ${token} (${quote.slippageBps / 100}% slippage)`;
+          note.textContent = `Swap sends your wallet address and chart observer coordinates (${lat}, ${lon}) to ASOL to verify current visibility.`;
+          reviewed = { quote, observer: { lat, lon } };
+          btn.textContent = "Swap";
+          btn.disabled = false;
+        } catch (error) {
+          if (request !== version || !box.isConnected) return;
+          resetQuote();
+          line.textContent = error.message || "Quote unavailable.";
+        }
+        return;
+      }
+      if (reviewed.observer.lat !== lat || reviewed.observer.lon !== lon) {
+        resetQuote(); line.textContent = "Chart observer changed. Review a new quote."; return;
+      }
+      submitting = true;
+      dir.disabled = amt.disabled = btn.disabled = true;
+      btn.textContent = "Swapping…";
       try {
-        const r = await trade.swap({ pool: live, inId: st.inId, inAmtHuman: amt.value });
-        if (window.toast) window.toast(`Swapped — ${r && r.hash ? r.hash.slice(0, 10) + "…" : "done"}`, { type: "success", title: "Constellation DEX" });
-        this.refreshPools(); this._closePop();
-      } catch (e) {
-        if (window.toast) window.toast((e && e.message) || "Swap failed", { type: "error", title: "Swap" });
-        btn.disabled = false; btn.textContent = "Swap";
+        const result = await trade.swap({ pool: live, inId, inAmtHuman: amt.value, ...reviewed });
+        window.toast?.(`Swap confirmed${result?.signature ? " · " + result.signature.slice(0, 10) + "…" : ""}`, { type: "success", title: "ASOL" });
+        if (box.isConnected) this._closePop();
+        this.refreshPools();
+      } catch (error) {
+        resetQuote();
+        line.textContent = error.message || "Swap failed.";
+        if (error.signature) btn.disabled = true;
+        window.toast?.(line.textContent, { type: "error", title: "Swap" });
+      } finally {
+        submitting = dir.disabled = amt.disabled = false;
       }
     };
     box.appendChild(h("div", { class: "ac-swap-row" }, [dir, amt, btn]));
-    box.appendChild(quoteLine);
-    if (!caps.sponsored) note.textContent = "Swaps are unavailable in this chart.";
+    box.appendChild(line);
     box.appendChild(note);
-    paint();
-    quoteLine.textContent = `balance ${(balances[st.inId] || { num: 0 }).num.toFixed(2)}`;
+    resetQuote();
   }
 
   // ── event bus ──

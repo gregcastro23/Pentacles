@@ -1,3 +1,4 @@
+import { setupVesselDomGlobals } from './helpers/vessel-dom';
 import { describe, expect, it } from 'bun:test';
 import { resolveAgentAppearance } from '../src/lib/agents/vessel-appearance-manifest';
 import { HISTORICAL_AGENTS } from '../src/alchm-chart/historical-agents.js';
@@ -97,7 +98,9 @@ describe('Vessel historical appearance', () => {
   it('renders historical portraits and era/relic subtitles, retaining a cameo for custom vessels', () => {
     const { VesselCardHUD } = require('../src/lib/agents/player-card-hud');
     const { FIXTURE_AGENTS } = require('../src/lib/agents/rating-contract');
+    const env = setupVesselDomGlobals();
     const hud = new VesselCardHUD();
+    try {
     const pilots = [
       { key: 'isaac-newton', era: 'Enlightenment', relic: 'Prism Octahedron' },
       { key: 'leonardo-da-vinci', era: 'Renaissance', relic: 'Vitruvian Gyroscope' },
@@ -107,11 +110,12 @@ describe('Vessel historical appearance', () => {
     for (const pilot of pilots) {
       const payload = FIXTURE_AGENTS.find((a: any) => a.key === pilot.key)!;
       hud.show(payload);
-      const html = (hud as any).container.innerHTML;
-      expect(html).toContain('pk-vessel-portrait');
-      expect(html).toContain(pilot.key === 'user-avatar-neo' ? 'data:image/svg+xml,' : `/avatars/historical/${pilot.key}.webp`);
-      expect(html).toContain(`${pilot.era} · ${pilot.relic}`);
+      const container = (hud as any).container;
+      const portrait = container.querySelector('.pk-vessel-portrait');
+      expect(portrait).not.toBeNull();
+      expect(portrait.getAttribute('src')).toContain(pilot.key === 'user-avatar-neo' ? 'data:image/svg+xml,' : `/avatars/historical/${pilot.key}.webp`);
+      expect(container.textContent).toContain(`${pilot.era} · ${pilot.relic}`);
     }
-    hud.destroy();
+    } finally { hud.destroy(); env.cleanup(); }
   });
 });

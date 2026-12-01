@@ -49,6 +49,9 @@ const cluster = resolveCluster();
 const PROGRAM_ID = process.env.SOLANA_PROGRAM_ID
   ? new PublicKey(process.env.SOLANA_PROGRAM_ID)
   : PENTACLES_PROGRAM_ID;
+if (PROGRAM_ID.equals(ASOL_PROGRAM_ID)) {
+  throw new Error('SOLANA_PROGRAM_ID selects legacy Pentacles custody events. ASOL custody must not be recorded as a legacy position; ASOL ESMS supply is already ingested separately.');
+}
 const ESMS_MINTS = asolEsmsMints();
 const ESMS_MINT_INDEX = new Map(ESMS_MINTS.map((mint, id) => [mint.toBase58(), id]));
 

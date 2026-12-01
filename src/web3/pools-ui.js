@@ -3,7 +3,7 @@ import { PublicKey, Transaction } from '@solana/web3.js'
 import { ESMS } from './esms.js'
 import { wallet } from './wallet.js'
 import {
-  buildStakeStarInstruction,
+  readVaultTokenProgram,
   buildUnstakeStarInstruction,
   prepareStarVaultTransaction,
   solanaConnection,
@@ -47,9 +47,9 @@ function paint() {
   const pending = positions.reduce((sum, row) => sum + BigInt(row.pending_essence ?? 0), 0n)
   list.innerHTML = `
     <section class="glass-panel rounded-xl p-4 mb-4" aria-label="Your star stakes">
-      <h3>Your star stakes</h3>
+      <h3>Legacy Pentacles star stakes</h3>
       <p>${loading ? 'Loading your ledger positions…' : positionsCache === null ? 'Connect to your player ledger to view positions. No balances are assumed.' : `Your recorded principal: ${amount(total, 6)} USDC · Pending settlement: ${amount(pending)} ESMS`}</p>
-      <p>Ledger records describe confirmed game-side positions. They do not establish a liquid receipt market or a promised APR.</p>
+      <p>These legacy ledger positions are separate from ASOL StarVault balances. They do not establish a liquid receipt market or a promised APR.</p>
       <button type="button" onclick="Pentacles.pools.renderPoolsPanel()">Refresh positions</button>
       <div id="receipts-grid">${positions.map(renderPosition).join('') || (!loading && positionsCache !== null ? '<p>No recorded star stakes.</p>' : '')}</div>
     </section>
@@ -140,43 +140,10 @@ export async function claimYield(stakeId) {
   }
 }
 
-/**
- * Stake USDC by sending the real `stake_star_usdc` transaction. The ledger row
- * follows from the `StarStaked` event, not from this call.
- */
-export async function stake(starId, amountStr) {
-  const amount = amountStr || prompt(`Enter USDC amount to stake into Star Vault #${starId}:`, '100')
-  if (amount === null || amount === undefined || amount === '') return
-
-  let units
-  try {
-    units = parseUnits(String(amount), USDC_DECIMALS)
-  } catch {
-    toast(`"${amount}" is not a valid USDC amount`, { type: 'error' })
-    return
-  }
-  if (units <= 0n) {
-    toast('Stake amount must be greater than zero', { type: 'warn' })
-    return
-  }
-  if (!wallet.solanaAddress) {
-    toast('Connect a Solana wallet to stake into a Star Vault', { type: 'warn' })
-    return
-  }
-
-  toast(`Staking ${amount} USDC into Star Vault #${starId}…`)
-  try {
-    const signature = await sendStarVaultTransaction(
-      buildStakeStarInstruction({ staker: wallet.solanaAddress, starId, amount: units }),
-      CU_LIMITS.stakeStar,
-    )
-    toast(`Stake submitted (${signature.slice(0, 8)}…). The ledger updates once it confirms.`, {
-      type: 'success',
-    })
-    refreshPools()
-  } catch (err) {
-    toast(`Stake failed: ${err.message || err}`, { type: 'error' })
-  }
+/** Existing navigation actions now lead to ASOL custody. */
+export async function stake() {
+  toast('Use the ASOL StarVault panel in Pools to create a new position.', { type: 'info' })
+  window.switchTab?.('tab-pools')
 }
 
 /** Withdraw staked USDC. Always available — the vault has no pause. */
@@ -199,7 +166,7 @@ export async function unstake(starId, amountStr) {
   toast(`Withdrawing ${amount} USDC from Star Vault #${starId}…`)
   try {
     const signature = await sendStarVaultTransaction(
-      buildUnstakeStarInstruction({ staker: wallet.solanaAddress, starId, amount: units }),
+      buildUnstakeStarInstruction({ staker: wallet.solanaAddress, starId, amount: units, tokenProgram: await readVaultTokenProgram() }),
       CU_LIMITS.unstakeStar,
     )
     toast(`Withdrawal submitted (${signature.slice(0, 8)}…).`, { type: 'success' })

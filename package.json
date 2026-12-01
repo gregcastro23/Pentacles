@@ -13,7 +13,7 @@
     "test:chart": "node src/alchm-chart/__tests__/math.test.js",
     "test:engine": "node scripts/arcana-trick-engine.test.mjs",
     "test:gameplay": "node scripts/arcana-trick-engine.test.mjs && node scripts/gameplay-contract.test.mjs && node scripts/card-synthesis.test.mjs && bun scripts/starter-deck.test.mjs && bun scripts/pentacles-stardex.test.mjs && bun test tests/practice-round.test.ts tests/demo-rewards.test.ts tests/demo-economy.test.ts tests/demo-session.test.ts tests/demo-entry-session.test.ts tests/demo-agent-pacing.test.ts tests/melee-practice-ui.test.ts tests/melee-practice-render.test.ts tests/melee-arena-stability.test.ts tests/melee-session-conflict.test.ts tests/play-guidance.test.ts tests/melee-live-log.test.ts",
-    "test:solana": "node scripts/dryrun-solana.test.mjs && node scripts/dryrun-star-staking.test.mjs && bun scripts/solana-settlement-e2e.test.mjs && bun test tests/esms-units.test.ts tests/solana-sync-service.test.ts tests/solana-instructions.test.ts tests/pentacles-solana.test.ts tests/discriminant-faucet.test.ts tests/solana-cluster.test.ts",
+    "test:solana": "node scripts/dryrun-solana.test.mjs && node scripts/dryrun-star-staking.test.mjs && bun scripts/solana-settlement-e2e.test.mjs && bun test tests/esms-units.test.ts tests/solana-sync-service.test.ts tests/solana-instructions.test.ts tests/pentacles-solana.test.ts tests/discriminant-faucet.test.ts tests/solana-cluster.test.ts tests/solana-readiness.test.ts tests/asol-custody.test.ts tests/asol-relayers.test.ts tests/wallet-binding.test.ts tests/asol-dex.test.ts tests/asol-governance.test.ts tests/asol-transactions.test.ts",
     "build:chart": "vite build --config vite.alchm.config.js",
     "serve": "bun run serve.ts",
     "gen": "spacetime generate --lang typescript --module-path server --out-dir src/module_bindings --include-private -y && node scripts/patch-bindings.mjs",
@@ -41,9 +41,16 @@
     "deck:generate": "bun scripts/generate-tarot-deck.mjs",
     "test:ratings": "bun test tests/agent-rating-feed.test.ts tests/spacetime-client.test.ts",
     "test:onboarding": "bun test tests/onboarding.test.ts tests/player-setup.test.ts tests/quick-start.test.ts tests/player-avatar.test.ts tests/demo-navigation.test.ts tests/demo-round-navigation.test.ts tests/my-pentacles-demo.test.ts tests/exploration-adapters.test.ts",
-    "test:court:isolation": "bun test --randomize --seed=7 tests/spacetimedb-bridge.test.ts tests/court-timeline.test.ts"
+    "test:court:isolation": "bun test --randomize --seed=7 tests/spacetimedb-bridge.test.ts tests/court-timeline.test.ts",
+    "solana:inspect": "node scripts/inspect-solana-readiness.mjs",
+    "solana:star-tree": "node scripts/star-activation-tree.mjs",
+    "gen:solana": "node scripts/build-solana-idl.mjs",
+    "check:solana-idl": "node scripts/build-solana-idl.mjs --check",
+    "solana:governance": "node scripts/prepare-asol-governance.mjs"
   },
   "devDependencies": {
+    "@openzeppelin/merkle-tree": "1.0.8",
+    "@sqds/multisig": "2.1.4",
     "vercel": "^59.10.0",
     "vite": "^8.0.16"
   },
