@@ -1,0 +1,1206 @@
+{
+  "address": "7MPHZUmxFcLQiqmhnfvgVtTsMRu7jHdmGzjZbKbECE5R",
+  "metadata": {
+    "name": "pentacles_solana",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Pentacles Solana Token-2022 Anchor Program"
+  },
+  "instructions": [
+    {
+      "name": "activate_star",
+      "docs": [
+        "Open a star's pool after proving the star is in the activation set.",
+        "",
+        "The proof is over a single `u32` star id, hashed with the OpenZeppelin",
+        "StandardMerkleTree leaf convention (double keccak of the abi-encoded",
+        "value) so the same tree serves the EVM side without a second build."
+      ],
+      "discriminator": [
+        82,
+        216,
+        86,
+        203,
+        195,
+        1,
+        48,
+        98
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "game_authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "star_pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  114,
+                  95,
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "star_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "star_id",
+          "type": "u32"
+        },
+        {
+          "name": "proof",
+          "type": {
+            "vec": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "close_stake_position",
+      "docs": [
+        "Close an empty stake position and reclaim rent lamports."
+      ],
+      "discriminator": [
+        8,
+        63,
+        74,
+        143,
+        105,
+        42,
+        28,
+        64
+      ],
+      "accounts": [
+        {
+          "name": "staker",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "stake_position"
+          ]
+        },
+        {
+          "name": "stake_position",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  107,
+                  101
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "star_id"
+              },
+              {
+                "kind": "account",
+                "path": "staker"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "_star_id",
+          "type": "u32"
+        }
+      ]
+    },
+    {
+      "name": "configure_star_vault",
+      "docs": [
+        "Set the star-activation Merkle root and the yield rate ceiling.",
+        "",
+        "The rate is an upper bound on accrual, not the accrual itself: the",
+        "authoritative per-star rate is astronomical (altitude, dignity, zone",
+        "dominance) and is computed off-chain. This ceiling is what bounds a",
+        "compromised attestor's maximum claim, so it belongs on chain.",
+        "",
+        "Settle the yield index up to `now` at the OLD rate before writing the",
+        "new rate so rate adjustments can only apply forward."
+      ],
+      "discriminator": [
+        135,
+        245,
+        65,
+        249,
+        126,
+        133,
+        95,
+        63
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "game_authority"
+          ]
+        },
+        {
+          "name": "game_authority",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "star_root",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "max_rate_atoms_per_usdc_day",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "initialize_extra_account_meta_list",
+      "docs": [
+        "Initialize the ExtraAccountMetaList PDA required by the SPL Transfer Hook standard."
+      ],
+      "discriminator": [
+        92,
+        197,
+        174,
+        197,
+        41,
+        124,
+        19,
+        3
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "extra_account_meta_list",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  120,
+                  116,
+                  114,
+                  97,
+                  45,
+                  97,
+                  99,
+                  99,
+                  111,
+                  117,
+                  110,
+                  116,
+                  45,
+                  109,
+                  101,
+                  116,
+                  97,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "initialize_game_authority",
+      "docs": [
+        "Initialize the global game authority. Holds the admin key and the star",
+        "activation Merkle root; it is the StarVault's transfer authority."
+      ],
+      "discriminator": [
+        252,
+        37,
+        238,
+        248,
+        148,
+        80,
+        122,
+        225
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "game_authority",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "usdc_mint"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "set_game_authority",
+      "docs": [
+        "Rotate the game authority admin key."
+      ],
+      "discriminator": [
+        230,
+        153,
+        74,
+        233,
+        99,
+        8,
+        145,
+        245
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "game_authority"
+          ]
+        },
+        {
+          "name": "game_authority",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "new_authority",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "stake_star_usdc",
+      "docs": [
+        "Stake USDC into a star's vault.",
+        "",
+        "The position is checkpointed *before* principal changes. Without that",
+        "step a staker could hold a small position for a month, top it up",
+        "immediately before claiming, and be credited a month of yield on capital",
+        "that was deposited seconds ago. Checkpointing first freezes the elapsed",
+        "interval against the old principal, which is the only amount that",
+        "actually earned it."
+      ],
+      "discriminator": [
+        255,
+        243,
+        10,
+        7,
+        55,
+        159,
+        208,
+        102
+      ],
+      "accounts": [
+        {
+          "name": "staker",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "game_authority",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "star_pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  114,
+                  95,
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "star_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "stake_position",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  107,
+                  101
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "star_id"
+              },
+              {
+                "kind": "account",
+                "path": "staker"
+              }
+            ]
+          }
+        },
+        {
+          "name": "usdc_mint",
+          "relations": [
+            "game_authority"
+          ]
+        },
+        {
+          "name": "staker_token_account",
+          "writable": true
+        },
+        {
+          "name": "vault_token_account",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "star_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "star_id",
+          "type": "u32"
+        },
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "transfer_hook",
+      "docs": [
+        "Token-2022 Transfer Hook: observe starUSDC LST transfers so the ledger can",
+        "re-attribute the underlying stake to its new holder."
+      ],
+      "discriminator": [
+        105,
+        37,
+        101,
+        197,
+        75,
+        251,
+        102,
+        26
+      ],
+      "accounts": [
+        {
+          "name": "source_token"
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "destination_token"
+        },
+        {
+          "name": "owner"
+        },
+        {
+          "name": "extra_account_meta_list",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  120,
+                  116,
+                  114,
+                  97,
+                  45,
+                  97,
+                  99,
+                  99,
+                  111,
+                  117,
+                  110,
+                  116,
+                  45,
+                  109,
+                  101,
+                  116,
+                  97,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "unstake_star_usdc",
+      "docs": [
+        "Withdraw staked USDC.",
+        "",
+        "Deliberately unconditional — no pause flag, no admin gate, no activation",
+        "requirement. The previous revision of this program had no withdrawal",
+        "path at all, which made every USDC transferred into a star vault",
+        "permanently unrecoverable on chain. A custody program that can take",
+        "deposits must always be able to return them."
+      ],
+      "discriminator": [
+        16,
+        232,
+        109,
+        102,
+        172,
+        142,
+        51,
+        151
+      ],
+      "accounts": [
+        {
+          "name": "staker",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "stake_position"
+          ]
+        },
+        {
+          "name": "game_authority",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "star_pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  114,
+                  95,
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "star_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "stake_position",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  107,
+                  101
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "star_id"
+              },
+              {
+                "kind": "account",
+                "path": "staker"
+              }
+            ]
+          }
+        },
+        {
+          "name": "usdc_mint",
+          "relations": [
+            "game_authority"
+          ]
+        },
+        {
+          "name": "staker_token_account",
+          "writable": true
+        },
+        {
+          "name": "vault_token_account",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "star_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "star_id",
+          "type": "u32"
+        },
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "GameAuthority",
+      "discriminator": [
+        70,
+        138,
+        172,
+        219,
+        156,
+        226,
+        228,
+        116
+      ]
+    },
+    {
+      "name": "StakePosition",
+      "discriminator": [
+        78,
+        165,
+        30,
+        111,
+        171,
+        125,
+        11,
+        220
+      ]
+    },
+    {
+      "name": "StarPool",
+      "discriminator": [
+        122,
+        218,
+        123,
+        125,
+        85,
+        222,
+        31,
+        75
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "StarActivated",
+      "discriminator": [
+        242,
+        179,
+        139,
+        209,
+        85,
+        255,
+        232,
+        202
+      ]
+    },
+    {
+      "name": "StarStakeTransferred",
+      "discriminator": [
+        204,
+        122,
+        16,
+        230,
+        79,
+        217,
+        84,
+        82
+      ]
+    },
+    {
+      "name": "StarStaked",
+      "discriminator": [
+        196,
+        97,
+        37,
+        231,
+        187,
+        111,
+        123,
+        3
+      ]
+    },
+    {
+      "name": "StarUnstaked",
+      "discriminator": [
+        162,
+        83,
+        72,
+        193,
+        72,
+        117,
+        207,
+        119
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "InvalidAmount",
+      "msg": "Amount must be greater than zero."
+    },
+    {
+      "code": 6001,
+      "name": "MathOverflow",
+      "msg": "Arithmetic overflow."
+    },
+    {
+      "code": 6002,
+      "name": "StarRootUnset",
+      "msg": "Star activation Merkle root has not been configured."
+    },
+    {
+      "code": 6003,
+      "name": "InvalidStarProof",
+      "msg": "Star is not in the activation set."
+    },
+    {
+      "code": 6004,
+      "name": "StarNotActivated",
+      "msg": "Star pool has not been activated."
+    },
+    {
+      "code": 6005,
+      "name": "InsufficientPrincipal",
+      "msg": "Stake position has less principal than requested."
+    },
+    {
+      "code": 6006,
+      "name": "RateExceedsCeiling",
+      "msg": "Yield rate exceeds maximum allowable ceiling."
+    },
+    {
+      "code": 6007,
+      "name": "ProofTooDeep",
+      "msg": "Merkle proof exceeds maximum depth."
+    },
+    {
+      "code": 6008,
+      "name": "InvalidVaultMintExtensions",
+      "msg": "USDC vault mint contains unsupported Token-2022 extensions."
+    },
+    {
+      "code": 6009,
+      "name": "InvalidAuthority",
+      "msg": "Invalid authority address."
+    },
+    {
+      "code": 6010,
+      "name": "PositionNotEmpty",
+      "msg": "Stake position must have zero principal and zero accrued cap to close."
+    }
+  ],
+  "types": [
+    {
+      "name": "GameAuthority",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "usdc_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "star_root",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "max_rate_atoms_per_usdc_day",
+            "type": "u64"
+          },
+          {
+            "name": "total_principal",
+            "type": "u64"
+          },
+          {
+            "name": "yield_index",
+            "type": "u128"
+          },
+          {
+            "name": "index_updated_at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "StakePosition",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "staker",
+            "type": "pubkey"
+          },
+          {
+            "name": "star_id",
+            "type": "u32"
+          },
+          {
+            "name": "shares",
+            "type": "u64"
+          },
+          {
+            "name": "principal",
+            "type": "u64"
+          },
+          {
+            "name": "accrued_cap",
+            "docs": [
+              "ESMS atoms (4-dp, ASOL scale) this position is entitled to claim."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "last_checkpoint",
+            "type": "i64"
+          },
+          {
+            "name": "index_snapshot",
+            "type": "u128"
+          },
+          {
+            "name": "claim_nonce",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "StarActivated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "star_id",
+            "type": "u32"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "StarPool",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "star_id",
+            "type": "u32"
+          },
+          {
+            "name": "activated",
+            "type": "bool"
+          },
+          {
+            "name": "total_principal",
+            "type": "u64"
+          },
+          {
+            "name": "total_shares",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "StarStakeTransferred",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "from_wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "to_wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "token_amount",
+            "type": "u64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "StarStaked",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "staker",
+            "type": "pubkey"
+          },
+          {
+            "name": "star_id",
+            "type": "u32"
+          },
+          {
+            "name": "principal_usdc",
+            "type": "u64"
+          },
+          {
+            "name": "position_principal",
+            "type": "u64"
+          },
+          {
+            "name": "pool_principal",
+            "type": "u64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "StarUnstaked",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "staker",
+            "type": "pubkey"
+          },
+          {
+            "name": "star_id",
+            "type": "u32"
+          },
+          {
+            "name": "principal_usdc",
+            "type": "u64"
+          },
+          {
+            "name": "position_principal",
+            "type": "u64"
+          },
+          {
+            "name": "accrued_cap",
+            "type": "u64"
+          },
+          {
+            "name": "pool_delta",
+            "type": "u64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    }
+  ]
+}

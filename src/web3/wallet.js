@@ -7,7 +7,7 @@
 // and direct authenticated SpacetimeDB wallet binding via Ed25519 signatures.
 
 import bs58 from 'bs58'
-import { SOLANA_CAIP2, SOLANA_CHAIN, SOLANA_RPC_URL } from './solana.js'
+import { SOLANA_CAIP2, SOLANA_RPC_URL } from './solana.js'
 
 const RECONNECT_KEY = 'pentacles_wallet_reconnect'
 
@@ -77,7 +77,7 @@ class Wallet {
         throw new Error('connected Solana wallet cannot sign a wallet ownership proof')
       }
 
-      const cluster = SOLANA_CHAIN.includes('mainnet') ? 'mainnet-beta' : 'devnet'
+      const cluster = SOLANA_CAIP2.includes('mainnet') ? 'mainnet-beta' : 'devnet'
       const deadline = BigInt(Math.floor(Date.now() / 1000) + 600)
       const message = [
         'Pentacles Solana Wallet Binding',

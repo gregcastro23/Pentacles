@@ -1253,47 +1253,24 @@
         const left = document.createElement("div");
         left.innerHTML =
           `<div style="font-size:12px; color:${con.tradeable ? 'var(--gold-bright)' : 'var(--dim)'};">${con.name}</div>` +
-          `<div style="font-size:10px; margin-top:2px;">${esmsTag(con.pair[0])} <span style="color:#667;">↔</span> ${esmsTag(con.pair[1])} · <span style="color:var(--dim);">${con.feeBps}bps</span></div>` +
+          `<div style="font-size:10px; margin-top:2px;">${esmsTag(con.pair[0])} <span style="color:#667;">↔</span> ${esmsTag(con.pair[1])}</div>` +
           `<div style="font-size:10px; margin-top:2px; color:${con.tradeable ? '#7fc08a' : '#9aa3b5'};">` +
           (con.tradeable ? `● risen — ${con.visibleCount}/${con.visibleThreshold} stars up` : `○ set — ${con.visibleCount}/${con.visibleThreshold} up`) + `</div>`;
         const btn = document.createElement("button");
         btn.className = "btn";
-        btn.textContent = con.tradeable ? "Trace ✦" : "Below horizon";
-        btn.disabled = !con.tradeable;
-        btn.style.cssText = "padding:6px 11px; font-size:11px; white-space:nowrap;" + (con.tradeable ? "" : "opacity:0.5;");
-        btn.onclick = () => traceConstellation(con.id);
+        btn.textContent = "Inspect pool";
+        btn.style.cssText = "padding:6px 11px; font-size:11px; white-space:nowrap;";
+        btn.onclick = () => inspectConstellationPool(con.id);
         row.appendChild(left);
         row.appendChild(btn);
         list.appendChild(row);
       }
     }
 
-    async function traceConstellation(id) {
-      const con = (state.constellations || []).find(c => c.id === id);
+    function inspectConstellationPool(id) {
+      if (window.openAlchmChart) return window.openAlchmChart(id);
       const status = document.getElementById("pools-status");
-      if (!con || !status) return;
-      if (!con.tradeable) {
-        status.innerHTML = `<span style="color:#e88a8a;">${con.name} is below your horizon (${con.visibleCount}/${con.visibleThreshold} stars up). Wait for it to climb — or move to a city where it's risen.</span>`;
-        return;
-      }
-      const pairTxt = `${esmsTag(con.pair[0])} ↔ ${esmsTag(con.pair[1])}`;
-      // Live path: wired to the module + chain, this calls trace_constellation, polls
-      // trace_attestation, then submits seedLiquidity via the Dynamic wallet.
-      if (window.PentaclesBridge && window.PentaclesBridge.trace) {
-        status.innerHTML = `Tracing <b>${con.name}</b>… signing visibility attestation.`;
-        try {
-          const res = await window.PentaclesBridge.trace(con);
-          status.innerHTML = `✦ Seeded <b>${con.name}</b> — Constellation Deed #${res.deedId} minted.`;
-        } catch (e) {
-          status.innerHTML = `<span style="color:#e88a8a;">Trace failed: ${e.message || e}</span>`;
-        }
-        return;
-      }
-      // Demo mode (no chain configured): show exactly what would happen on-chain.
-      status.innerHTML =
-        `✦ <b>${con.name}</b> is risen (${con.visibleCount}/${con.visibleThreshold} stars up) — its ${pairTxt} pool is <b style="color:#7fc08a;">OPEN</b>.<br>` +
-        `<span style="color:var(--dim); font-size:11px;">Live build: the sky-feeder signs a visibility attestation, then your wallet seeds liquidity and mints a Constellation Deed. Switch to a city where ${con.name} has set to watch the trace get refused.</span>`;
-      if (synth.playWin) synth.playWin();
+      if (status) status.textContent = "The pool chart is unavailable.";
     }
 
     // Render the real sky inside the SVG Pentacle: every catalogue star above

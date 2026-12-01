@@ -135,7 +135,7 @@ export class KmsSolanaSigner implements SolanaServiceSigner {
           KeyId: this.keyId,
           Message: message,
           MessageType: "RAW",
-          SigningAlgorithm: "ED25519",
+          SigningAlgorithm: "ED25519_SHA_512",
         }),
       );
       if (!response.Signature) throw new Error("AWS KMS returned no signature");

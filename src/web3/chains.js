@@ -114,12 +114,13 @@ export function processedTxChain(caip2) {
 //
 // Pentacles does not mint ESMS on Solana. `asol_program` is the sole issuer for
 // all four elements on every Solana cluster; Pentacles holds game state, burns
-// through ASOL's permissioned path, and runs its own StarVault in USDC.
+// through ASOL's permissioned path. New custody and AMM positions also use ASOL;
+// the separate Pentacles program is retained only for historical withdrawals.
 
 export const ASOL_PROGRAM_ID = new PublicKey('5QheuqaicKvPPRFEoEXwaE5xaFp7gauvJCfsjpQv8WzD')
 
 /** Squads v4, the multisig that holds ASOL's upgrade and service authorities. */
-export const SQUADS_V4_PROGRAM_ID = new PublicKey('SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pcf')
+export const SQUADS_V4_PROGRAM_ID = new PublicKey('SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf')
 
 /**
  * ESMS lives on the mint account at 4 decimals — 10^4 raw atoms per whole
@@ -144,15 +145,13 @@ export const ASOL_REDEEM_DOMAIN = 'ASOL_ESMS_REDEEM_V1'
  * `ProgramConfig`, so a signature harvested on one cluster cannot be replayed
  * on another.
  *
- * Only the mainnet value is known from the ASOL Phase 7 runbook
- * (`sha256("ASOL_MAINNET_V1")`). The devnet deployment's tag is not published,
- * so it is left unset deliberately rather than guessed — a wrong domain
- * produces a signature that fails on-chain verification with no useful error.
- * Supply it via config, or read `ProgramConfig.cluster_domain` on chain.
+ * Devnet was read from the owner/discriminator/version-validated ProgramConfig
+ * account on 2026-11-29. Revalidate before settlement using solana:inspect;
+ * configured values are not evidence that a program exists on a cluster.
  */
 export const ASOL_CLUSTER_DOMAINS = Object.freeze({
   [CAIP2.solanaMainnet]: '992d8961206c925c44c003870eac1b9def922ccf52c5032f6c6d02b3bf9ad105',
-  [CAIP2.solanaDevnet]: null,
+  [CAIP2.solanaDevnet]: '8c7b9d1e2ddac483a34b84b67bc4e8982967f9a773061a5e6d72347149257899',
 })
 
 /** 32-byte cluster domain for a Solana cluster, or an explicit hex override. */
