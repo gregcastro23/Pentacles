@@ -42,7 +42,40 @@ received only their own question and reply. The third received zero rows from
 either view. The server rejected all six attempts to query the raw Oracle
 tables over HTTP.
 
-Release checks still require a restored staging snapshot, inspection of legacy
-pending claims, and an import/build in the Unity Editor. This Mac has no Unity
-Editor or .NET compiler. Confirm the intended deployment database before release
-because the production feeder configuration previously pointed at paused `asol`.
+## Restored production export rehearsal, December 1, 2026
+
+The November 27 `asol` export supplied 214,946 rows across 82 tables for a
+loopback SpacetimeDB 2.10.0 instance. Staging used a local module owner and
+deferred five scheduled rows to keep timers from firing during comparison.
+Per-table, order-independent SHA-256 comparisons verified every other exported
+field on the pristine `25af54a` baseline and after publishing the `f91c304`
+module with `--delete-data=never`. The candidate WASM SHA-256 was
+`ed876894c09a0628dcd14c4e34571b0333f4ce80de501254186687cfe3690d56`.
+
+The export contained zero stakes and zero Jing casts. Staging added a locked
+stake and an Erode cast under the old schema before upgrading. The migrated
+stake kept its principal, shares and nonce 7. The module owner recovered the legacy
+lock after the staker and an unrelated identity were denied. A fresh request
+advanced the nonce to 8 and recorded its own timestamp. The server rejected an
+early release, a duplicate request and confirmation with the old nonce. Valid
+confirmation credited 500,000,000,000,000 ledger units and kept 3 units of dust
+in accrued yield. The historical Erode row kept its primary charge of 1 and an
+unknown secondary charge. A new Erode cast recorded charges of 1 and 2.
+
+Three new identities subscribed through the generated TypeScript SDK on the
+upgraded database. Two received their respective questions and replies, the
+third received zero rows, and all six raw-table reads were denied.
+
+## Production cutover
+
+The operator restarted the paused production `asol` database on December 1.
+On December 2, a production SQL query returned 8,870 stars over HTTP 200, all
+four feeder health rows were healthy, and the owner query found zero stakes
+with positive `pending_essence`. Recheck pending claims immediately before
+publishing and reconcile any new ones with their settlement receipts.
+
+The remaining PR gate is an import and player build in the release AR
+Foundation project. This repository supplies the scripts and generated C#
+bindings. Its documented setup imports them into a host project. Use the
+production database name `asol` in the release Inspector configuration and
+coordinate the client reconnect when publishing the schema.
