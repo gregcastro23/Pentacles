@@ -1,6 +1,13 @@
 # Prompt — Next Development Session
 
-## Release handoff for November 30, 2026
+## Release handoff for December 2, 2026
+
+Maincloud `asol` is serving production reads again. The #79 staging upgrade
+preserved all 214,946 exported rows and passed the claim-recovery, Erode and
+private Oracle checks. Build the AR Foundation release player before promoting
+#79 and merging the four PRs. The production settlement ceremony and two-player
+acceptance follow the merge. See [PR #79](https://github.com/gregcastro23/Pentacles/pull/79)
+for the rehearsal record.
 
 Review [PR #78](https://github.com/gregcastro23/Pentacles/pull/78) for gameplay and the legacy account UI, [PR #79](https://github.com/gregcastro23/Pentacles/pull/79) for ledger and Unity, and [PR #80](https://github.com/gregcastro23/Pentacles/pull/80) for ASOL custody and trading. The ASOL branch builds on #78. Review the operational follow-up after the ASOL branch. See the [release backlog](PENDING.md) for the production database, role and approval gates. The sections below preserve the earlier acceptance history.
 
