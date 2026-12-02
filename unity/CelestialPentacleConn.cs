@@ -36,7 +36,7 @@ public class CelestialPentacleConn : MonoBehaviour
     {
         var builder = DbConnection.Builder()
             .WithUri(HOST)
-            .WithModuleName(databaseName)
+            .WithDatabaseName(databaseName)
             .OnConnect(HandleConnect)
             .OnConnectError(HandleConnectError)
             .OnDisconnect(HandleDisconnect);
@@ -63,7 +63,7 @@ public class CelestialPentacleConn : MonoBehaviour
             .OnApplied(_ => Debug.Log("[STDB] Sky state applied"))
             .SubscribeToAllTables();
 
-        conn.Reducers.OnUnhandledReducerError += (_, e) =>
+        conn.OnUnhandledReducerError += (_, e) =>
         {
             Debug.LogWarning($"[STDB] Reducer rejected: {e.Message}");
             Toast.Show(e.Message, 3.5f);

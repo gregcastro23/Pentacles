@@ -151,9 +151,9 @@ spacetime generate --lang csharp --module-path server \
 
 Drop the `unity/*.cs` scripts into your Unity (AR Foundation) project. Wiring:
 
-- **`CelestialPentacleConn`** on a bootstrap object — connects to
-  `cookingwithcastrollc`, subscribes to the sky, calls reducers (`FrameTick`
-  every `Update`).
+- Attach **`CelestialPentacleConn`** to a bootstrap object. Set **Database Name**
+  to `asol` for the production Maincloud deployment. The component subscribes
+  to the sky and calls `FrameTick` every `Update`.
 - **`ChartCalculator.Build(birthUtc, lat, lon, timeKnown)`** turns real birth
   input into the `NatalChart` you pass to `CreatePlayer`. `TopFactions(chart)`
   gives the three choices to surface (server re-validates the pick).
