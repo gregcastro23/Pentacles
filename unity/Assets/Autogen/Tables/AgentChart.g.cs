@@ -15,7 +15,7 @@ namespace SpacetimeDB.Types
     {
         public sealed class AgentChartHandle : RemoteTableHandle<EventContext, AgentChart>
         {
-            protected override string RemoteTableName => "agent_chart";
+            public override string RemoteTableName => "agent_chart";
 
             public sealed class IdentityUniqueIndex : UniqueIndexBase<SpacetimeDB.Identity>
             {

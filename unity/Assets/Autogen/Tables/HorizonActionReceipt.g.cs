@@ -15,7 +15,7 @@ namespace SpacetimeDB.Types
     {
         public sealed class HorizonActionReceiptHandle : RemoteTableHandle<EventContext, HorizonActionReceipt>
         {
-            protected override string RemoteTableName => "horizon_action_receipt";
+            public override string RemoteTableName => "horizon_action_receipt";
 
             public sealed class ActionKeyUniqueIndex : UniqueIndexBase<string>
             {

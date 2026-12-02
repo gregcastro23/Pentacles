@@ -15,7 +15,7 @@ namespace SpacetimeDB.Types
     {
         public sealed class StarNodeHandle : RemoteTableHandle<EventContext, StarNode>
         {
-            protected override string RemoteTableName => "star_node";
+            public override string RemoteTableName => "star_node";
 
             public sealed class HipIdUniqueIndex : UniqueIndexBase<uint>
             {

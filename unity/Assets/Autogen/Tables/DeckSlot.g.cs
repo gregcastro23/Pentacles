@@ -15,7 +15,7 @@ namespace SpacetimeDB.Types
     {
         public sealed class DeckSlotHandle : RemoteTableHandle<EventContext, DeckSlot>
         {
-            protected override string RemoteTableName => "deck_slot";
+            public override string RemoteTableName => "deck_slot";
 
             public sealed class CardIdIndex : BTreeIndexBase<ulong>
             {

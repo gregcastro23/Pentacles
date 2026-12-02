@@ -12,5 +12,7 @@ namespace SpacetimeDB.Types
     {
         EvmBaseSepolia,
         SolanaToken2022,
+        EvmBaseMainnet,
+        SolanaMainnetToken2022,
     }
 }

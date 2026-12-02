@@ -15,7 +15,7 @@ namespace SpacetimeDB.Types
     {
         public sealed class ConstellationBlockHandle : RemoteTableHandle<EventContext, ConstellationBlock>
         {
-            protected override string RemoteTableName => "constellation_block";
+            public override string RemoteTableName => "constellation_block";
 
             public sealed class BlockIdUniqueIndex : UniqueIndexBase<ulong>
             {

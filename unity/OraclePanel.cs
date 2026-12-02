@@ -4,7 +4,7 @@
 //   • an instant heuristic tip (OracleAdvisor — free, offline);
 //   • free-text chat with Claude via the companion service: a question goes to
 //     `ask_oracle` with a derived context summary (never birth data), and the
-//     reply streams back through `oracle_reply`;
+//     reply streams back through `my_oracle_reply`;
 //   • the codex (OracleLore) — the browsable Book of the Sky.
 //
 // The text field lives outside the refreshed transcript, so an incoming reply
@@ -43,8 +43,8 @@ public class OraclePanel : MonoBehaviour
         Build(conn);
         if (!_subscribed)
         {
-            conn.Conn.Db.OracleReply.OnInsert += (_, __) => _dirty = true;
-            conn.Conn.Db.OracleRequest.OnInsert += (_, __) => _dirty = true;
+            conn.Conn.Db.MyOracleReply.OnInsert += (_, __) => _dirty = true;
+            conn.Conn.Db.MyOracleRequest.OnInsert += (_, __) => _dirty = true;
             _subscribed = true;
         }
         Rebuild();
@@ -153,7 +153,7 @@ public class OraclePanel : MonoBehaviour
 
         var me = conn.LocalIdentity;
         var mine = new List<OracleRequest>();
-        foreach (var r in conn.Conn.Db.OracleRequest.Iter())
+        foreach (var r in conn.Conn.Db.MyOracleRequest.Iter())
             if (r.Asker.Equals(me)) mine.Add(r);
         mine.Sort((a, b) => a.RequestId.CompareTo(b.RequestId)); // creation order
         int skip = Mathf.Max(0, mine.Count - 12);                // last 12 exchanges
@@ -166,7 +166,7 @@ public class OraclePanel : MonoBehaviour
         {
             var req = mine[i];
             Bubble($"You: {req.Question}", new Color(0.16f, 0.18f, 0.24f, 0.9f), new Color(0.88f, 0.90f, 0.94f));
-            var reply = conn.Conn.Db.OracleReply.RequestId.Find(req.RequestId);
+            var reply = conn.Conn.Db.MyOracleReply.RequestId.Find(req.RequestId);
             if (reply != null)
                 Bubble($"Oracle: {reply.Text}", new Color(0.20f, 0.16f, 0.10f, 0.9f), new Color(0.95f, 0.88f, 0.72f));
             else

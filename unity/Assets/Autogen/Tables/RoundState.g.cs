@@ -15,7 +15,7 @@ namespace SpacetimeDB.Types
     {
         public sealed class RoundStateHandle : RemoteTableHandle<EventContext, RoundState>
         {
-            protected override string RemoteTableName => "round_state";
+            public override string RemoteTableName => "round_state";
 
             public sealed class IdentityUniqueIndex : UniqueIndexBase<SpacetimeDB.Identity>
             {

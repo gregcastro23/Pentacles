@@ -33,6 +33,8 @@ namespace SpacetimeDB.Types
         public string Voice;
         [DataMember(Name = "created_at")]
         public SpacetimeDB.Timestamp CreatedAt;
+        [DataMember(Name = "secondary_cost_esms")]
+        public byte? SecondaryCostEsms;
 
         public JingCast(
             ulong CastId,
@@ -44,7 +46,8 @@ namespace SpacetimeDB.Types
             byte CostEsms,
             JingMove? Deflects,
             string Voice,
-            SpacetimeDB.Timestamp CreatedAt
+            SpacetimeDB.Timestamp CreatedAt,
+            byte? SecondaryCostEsms
         )
         {
             this.CastId = CastId;
@@ -57,6 +60,7 @@ namespace SpacetimeDB.Types
             this.Deflects = Deflects;
             this.Voice = Voice;
             this.CreatedAt = CreatedAt;
+            this.SecondaryCostEsms = SecondaryCostEsms;
         }
 
         public JingCast()

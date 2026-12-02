@@ -12,12 +12,12 @@ namespace SpacetimeDB.Types
 {
     public sealed partial class RemoteReducers : RemoteBase
     {
-        public delegate void SyncSolanaEventHandler(ReducerEventContext ctx, string txHash, string playerPubkey, string eventType, byte elementId, ulong amount);
+        public delegate void SyncSolanaEventHandler(ReducerEventContext ctx, SpacetimeDB.Types.BridgeChain chain, string txHash, string playerPubkey, string eventType, byte elementId, ulong amount);
         public event SyncSolanaEventHandler? OnSyncSolanaEvent;
 
-        public void SyncSolanaEvent(string txHash, string playerPubkey, string eventType, byte elementId, ulong amount)
+        public void SyncSolanaEvent(SpacetimeDB.Types.BridgeChain chain, string txHash, string playerPubkey, string eventType, byte elementId, ulong amount)
         {
-            conn.InternalCallReducer(new Reducer.SyncSolanaEvent(txHash, playerPubkey, eventType, elementId, amount));
+            conn.InternalCallReducer(new Reducer.SyncSolanaEvent(chain, txHash, playerPubkey, eventType, elementId, amount));
         }
 
         public bool InvokeSyncSolanaEvent(ReducerEventContext ctx, Reducer.SyncSolanaEvent args)
@@ -36,6 +36,7 @@ namespace SpacetimeDB.Types
             }
             OnSyncSolanaEvent(
                 ctx,
+                args.Chain,
                 args.TxHash,
                 args.PlayerPubkey,
                 args.EventType,
@@ -52,6 +53,8 @@ namespace SpacetimeDB.Types
         [DataContract]
         public sealed partial class SyncSolanaEvent : Reducer, IReducerArgs
         {
+            [DataMember(Name = "chain")]
+            public BridgeChain Chain;
             [DataMember(Name = "tx_hash")]
             public string TxHash;
             [DataMember(Name = "player_pubkey")]
@@ -64,6 +67,7 @@ namespace SpacetimeDB.Types
             public ulong Amount;
 
             public SyncSolanaEvent(
+                BridgeChain Chain,
                 string TxHash,
                 string PlayerPubkey,
                 string EventType,
@@ -71,6 +75,7 @@ namespace SpacetimeDB.Types
                 ulong Amount
             )
             {
+                this.Chain = Chain;
                 this.TxHash = TxHash;
                 this.PlayerPubkey = PlayerPubkey;
                 this.EventType = EventType;

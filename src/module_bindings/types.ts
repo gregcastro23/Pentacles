@@ -180,6 +180,13 @@ export const Comet = __t.object("Comet", {
 });
 export type Comet = __Infer<typeof Comet>;
 
+export const ConnectedSession = __t.object("ConnectedSession", {
+  identity: __t.identity(),
+  connectionCount: __t.u32(),
+  lastSeenAt: __t.timestamp(),
+});
+export type ConnectedSession = __Infer<typeof ConnectedSession>;
+
 export const Constellation = __t.object("Constellation", {
   constellationId: __t.u16(),
   abbr: __t.string(),
@@ -413,6 +420,7 @@ export const JingCast = __t.object("JingCast", {
   },
   voice: __t.string(),
   createdAt: __t.timestamp(),
+  secondaryCostEsms: __t.option(__t.u8()),
 });
 export type JingCast = __Infer<typeof JingCast>;
 
@@ -954,6 +962,12 @@ export type ServiceStatus = __Infer<typeof ServiceStatus>;
 export const SkySect = __t.enum("SkySect", ["Diurnal", "Nocturnal"]);
 export type SkySect = __Infer<typeof SkySect>;
 
+export const SkyTickState = __t.object("SkyTickState", {
+  id: __t.u8(),
+  lastFullTickAt: __t.timestamp(),
+});
+export type SkyTickState = __Infer<typeof SkyTickState>;
+
 export const SkyTickTimer = __t.object("SkyTickTimer", {
   scheduledId: __t.u64(),
   scheduledAt: __t.scheduleAt(),
@@ -1004,6 +1018,7 @@ export const StarStake = __t.object("StarStake", {
   claimNonce: __t.u64(),
   stakedAt: __t.timestamp(),
   lastAccrualAt: __t.timestamp(),
+  claimRequestedAt: __t.option(__t.timestamp()),
 });
 export type StarStake = __Infer<typeof StarStake>;
 

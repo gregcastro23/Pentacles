@@ -15,7 +15,7 @@ namespace SpacetimeDB.Types
     {
         public sealed class OracleCacheHandle : RemoteTableHandle<EventContext, OracleCache>
         {
-            protected override string RemoteTableName => "oracle_cache";
+            public override string RemoteTableName => "oracle_cache";
 
             public sealed class QhashUniqueIndex : UniqueIndexBase<ulong>
             {

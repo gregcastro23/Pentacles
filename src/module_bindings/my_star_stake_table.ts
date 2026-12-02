@@ -23,4 +23,5 @@ export default __t.row({
   claimNonce: __t.u64().name("claim_nonce"),
   stakedAt: __t.timestamp().name("staked_at"),
   lastAccrualAt: __t.timestamp().name("last_accrual_at"),
+  claimRequestedAt: __t.option(__t.timestamp()).name("claim_requested_at"),
 });

@@ -15,7 +15,7 @@ namespace SpacetimeDB.Types
     {
         public sealed class EphemerisHandle : RemoteTableHandle<EventContext, Ephemeris>
         {
-            protected override string RemoteTableName => "ephemeris";
+            public override string RemoteTableName => "ephemeris";
 
             public sealed class BodyUniqueIndex : UniqueIndexBase<Planet>
             {
