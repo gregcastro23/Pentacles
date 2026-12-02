@@ -33,6 +33,21 @@ jobs:
   web-client:
     name: Web Client & Test Suite
     runs-on: ubuntu-latest
+    services:
+      archive-db:
+        image: postgres:18
+        env:
+          POSTGRES_DB: archive_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      WAR_ARCHIVE_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/archive_test
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
