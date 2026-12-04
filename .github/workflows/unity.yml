@@ -1,0 +1,56 @@
+name: Unity Android
+
+on:
+  pull_request:
+    paths:
+      - 'unity/**'
+      - 'scripts/*unity*'
+      - 'tests/unity-host.test.mjs'
+      - 'package.json'
+      - '.github/workflows/unity.yml'
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        description: APK connection target (production is build-only, never deployed)
+        default: local
+        options: [local, staging, production]
+
+permissions:
+  contents: read
+
+jobs:
+  source-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/unity-assets.mjs && node --test tests/unity-host.test.mjs
+
+  player:
+    if: github.event_name == 'workflow_dispatch'
+    needs: source-checks
+    # Register a licensed runner only when ready. PRs never execute on it.
+    runs-on: [self-hosted, unity-android]
+    timeout-minutes: 45
+    env:
+      UNITY_EDITOR: ${{ vars.UNITY_EDITOR }}
+      PENTACLES_SERVER_URI: ${{ vars.PENTACLES_STAGING_URI }}
+      PENTACLES_DATABASE: ${{ vars.PENTACLES_STAGING_DATABASE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build ARM64 APK
+        env:
+          BUILD_ENVIRONMENT: ${{ inputs.environment }}
+        run: bash scripts/build-unity-android.sh "$BUILD_ENVIRONMENT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unity-android-${{ github.sha }}
+          path: unity/Builds/android-*/
+          if-no-files-found: warn

@@ -132,28 +132,33 @@ curl -sL -o /tmp/hygdata.csv \
 python3 scripts/make_catalog.py /tmp/hygdata.csv
 ```
 
-The Rust module is compile-tested against the generated bindings in this repo;
-if you add new schema or reducers, publish and regenerate the C# bindings before
-opening the Unity project.
+### 2 · Open and build the Unity client
 
-> After adding tables or reducers, republish through `prod-cutover.sh`, then
-> regenerate both client binding sets with `bun run gen` and the C# command
-> below. Commit generated changes with the schema change.
-
-### 2 · Generate the Unity bindings
+Open **`unity/`** in Unity Hub using **6000.3.30f1** with Android Build Support
+(SDK, NDK and OpenJDK). The repository now contains the host project, pinned
+AR Foundation/ARCore 6.3.5 packages, SpacetimeDB C# SDK 2.10.0, and the single
+launch scene **`Assets/Scenes/Launch.unity`**. See the
+[Android host and build record](docs/UNITY_ANDROID_HOST.md) for licensing,
+local-device setup, the build command, and remaining validation.
 
 ```bash
-# Run from the repository root.
-bun run gen
-spacetime generate --lang csharp --module-path server \
-  --out-dir unity/Assets/Autogen -y
+# Run from the repository root; generation builds the local module, never publishes it.
+bun run gen:unity       # SpacetimeDB CLI 2.10.0; keeps Assets/Autogen and its GUIDs
+bun run check:unity     # source/asset integrity checks (not an Editor compile)
+bun run build:unity:android local
 ```
 
-Drop the `unity/*.cs` scripts into your Unity (AR Foundation) project. Wiring:
+Handwritten scripts have one canonical home in `unity/Assets/Scripts/`; generated
+bindings remain in `unity/Assets/Autogen/`. Do not copy another set into Assets.
+The launch scene composes the existing components below. It defaults to loopback
+`pentacles-local`; explicit `production` builds select Maincloud **`asol`**.
 
-- Attach **`CelestialPentacleConn`** to a bootstrap object. Set **Database Name**
-  to `asol` for the production Maincloud deployment. The component subscribes
-  to the sky and calls `FrameTick` every `Update`.
+- **`CelestialPentacleConn`** on the bootstrap object calls `FrameTick` every
+  `Update`, waits for subscription readiness, and stores tokens per host/database.
+- **`PentaclesLaunch`** creates an XR Origin, tracked AR camera and AR session,
+  then wires `OnboardingUI.arSceneRoot` to the initially hidden sky/gameplay root.
+  Existing players resume after their cached player row arrives. `NorthAlignment`
+  calibrates the AR frame to true North when GPS/compass/tracking are available.
 - **`ChartCalculator.Build(birthUtc, lat, lon, timeKnown)`** turns real birth
   input into the `NatalChart` you pass to `CreatePlayer`. `TopFactions(chart)`
   gives the three choices to surface (server re-validates the pick).
@@ -177,10 +182,10 @@ Drop the `unity/*.cs` scripts into your Unity (AR Foundation) project. Wiring:
   held zone slipping, a fresh reachable target) as toasts, with a Mute toggle —
   pure client-side heuristics, no service required. The top-right "✦ Oracle"
   button opens:
-- **`OraclePanel`** + **`OracleLore`** on the AR rig — tips + chat + codex. An
+- **`OraclePanel`** on the AR rig + the static **`OracleLore`** library — tips + chat + codex. An
   instant heuristic tip, a free-text chat with Claude (a question → `ask_oracle`
   with a derived context summary, never birth data; the reply streams back via
-  `oracle_reply`), and the browsable "Book of the Sky". Tips + codex work offline;
+  `my_oracle_reply`), and the browsable "Book of the Sky". Tips + codex work offline;
   chat needs the companion service running to answer.
 - **`Tutorial`** on the AR rig — an Oracle-narrated first-run walkthrough (the
   board → your chart-deck → the rotating weather → your first strike), shown once
@@ -240,14 +245,14 @@ and tutorial all work without it; this powers only the free-text chat.
 
 | GDD section | Where it lives |
 | --- | --- |
-| §02 Natal chart → faction | `unity/ChartCalculator.cs` + server `chart::faction_scores` (top-3 dignity check) |
+| §02 Natal chart → faction | `unity/Assets/Scripts/ChartCalculator.cs` + server `chart::faction_scores` (top-3 dignity check) |
 | §04 Deck generation | `chart::mint_deck` — decan→pip (cardinal 2–4 / fixed 5–7 / mutable 8–10), chart-ruler→Ace, angular/ruling→court by dignity, plus each planet's Major Arcana; stats from degree/minute/dignity |
-| §05 Eleven zones | `unity/PentacleGrid.cs` (geometry) + server `init` (5 houses / 5 spires / 1 crown) |
+| §05 Eleven zones | `unity/Assets/Scripts/PentacleGrid.cs` (geometry) + server `init` (5 houses / 5 spires / 1 crown) |
 | §06 Suits (environmental) | `combat::element_weather` — a zone's element favors its suit (×1.35 / opposite ×0.75); no card-vs-card counters |
 | Round weather (the Great Wheel) | `tick_sky` → `advance_round_clock` advances the world Ascendant (NYC) in `game_config.season_degree`; `zone_favored_suit` rotates the 12 signs through the 11 zones so each carries its own live element |
 | §07 Star → zone tug-of-war | `resolve_star_battle` + `strike_star_single` + `apply_control` (signed meter, flip at ±600; instant single-card Drag & Drop progressive strikes) |
-| §08 AR & ephemeris | `unity/SkyMath.cs` + `SkyRenderer.cs` · `feeder/` + `push_ephemeris` · the full naked-eye star catalogue `server/src/catalog.rs` (5,041 stars, HYG-derived, regenerate with `scripts/make_catalog.py`), mirrored to the web client as `star-catalog.js` + `sky.js` |
-| GPS engagement | `unity/GpsService.cs` (single GPS authority, with editor fallback) → `set_location` (private `player_location`); `resolve_star_battle` & `strike_star_single` gate on `altitude_deg ≥ 10°`. `SkyRenderer` dims the 0–10° band and `BattlePanel` disables Strike with the reason, so the AR view matches the gate |
+| §08 AR & ephemeris | `unity/Assets/Scripts/SkyMath.cs` + `SkyRenderer.cs` · `feeder/` + `push_ephemeris` · the full naked-eye star catalogue `server/src/catalog.rs` (5,041 stars, HYG-derived, regenerate with `scripts/make_catalog.py`), mirrored to the web client as `star-catalog.js` + `sky.js` |
+| GPS engagement | `unity/Assets/Scripts/GpsService.cs` (single GPS authority, with editor fallback) → `set_location` (private `player_location`); `resolve_star_battle` & `strike_star_single` gate on `altitude_deg ≥ 10°`. `SkyRenderer` dims the 0–10° band and `BattlePanel` disables Strike with the reason, so the AR view matches the gate |
 | Deck curation | `set_loadout` (Active capped at 8) via a per-card loadout chip in `DeckPanel`/`CardView` (Active → Defense → Bench); `deploy_card` converts cards into `Loadout::Defense` sentinel garrisons to defend held stars against rival raids |
 | Zodiac seals (territory) | `sealed_suits` — a faction masters the elements of the signs sitting in the zones it holds; its cards of those suits fight at `combat::SEAL_BONUS` (×1.15) in sieges & duels. Derived from zone ownership + the rotating sky, so it shifts as the wheel turns |
 | Card individuality & economy | Every `card` is a unique instance, gained **exactly two ways**: the onboarding deck minted from your natal placements (`mint_deck`), and **one auto-drafted card at the end of a successful round** (the Ascendant clock, below). There is no independent capture Sky-Drop — a won battle feeds the round's success tally, not an instant mint. Copies of the same card **combine** to `level` up with gentle-plateau diminishing returns (`combat::level_mult`, ×1.0→×1.5 ceiling, applied in every siege & duel); cards move between players by **confirmed two-way trades** (`propose_trade` / `confirm_trade` / `cancel_trade`, both sides stake & re-validated at commit) |

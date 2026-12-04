@@ -1,0 +1,164 @@
+# Unity Android host
+
+The Unity release gate is still open: this host has not been imported, compiled,
+or built by a licensed Unity Editor. Source checks and binding generation are
+separate from that gate. Keep #79 draft until an actual Android player build
+succeeds, then record the APK and device verification before release.
+
+## What was recovered
+
+Inspected the requested checkout at `105b991543428d910d14411f4b0453fb929cf5d2`
+and PR #79 at `f5e4d950d87f8c857741a92bbaa95f213986c5c7` on December 4, 2026.
+The local Unity tree contained 185 indexed files, no untracked or ignored Unity
+files, and no scenes, prefabs, `.meta` files, package manifests or ProjectSettings.
+Its handwritten scripts were iCloud `dataless` placeholders; content reads and a
+full working-tree diff stalled. Local content was not overwritten or discarded.
+The index-to-PR comparison found only the connection and Oracle panel changed
+outside generated bindings. No Unity host assets appeared in the PR's ancestor
+history, back to the original client commit `c9d4106`.
+
+Edits use a separate Pentacles Git worktree at `/private/tmp/pentacles-unity-host`,
+on `codex/unity-player-host`, based on that exact PR head. Its Git object store is
+also separate to avoid reading iCloud-backed packs. No Planetary Agents work is
+part of this change.
+
+All 26 existing handwritten scripts are moved, not copied, to `Assets/Scripts`.
+The chart calculator, GPS fallback, sky projection, onboarding, card/battle/duel
+panels, Oracle advisor and codex are reused. All refreshed generated C# remains
+in `Assets/Autogen`. No existing GUIDs or serialized references were found to
+migrate. New assets and scripts now have committed stable GUIDs. The metadata
+helper never replaces existing GUIDs; `gen:unity` adds metadata for new files and
+fails on orphan/duplicate metadata so removals can be reviewed deliberately.
+
+## Host and dependency choices
+
+| Item | Pin / setting |
+| --- | --- |
+| Editor | Unity **6000.3.30f1**, revision `2fdaaa454674` |
+| Player target | **Android ARM64 APK**, IL2CPP, .NET Standard 2.1 |
+| Graphics | Built-in render pipeline, OpenGL ES 3, portrait |
+| Android minimum | API 26; target SDK from installed Unity Android tools |
+| AR Foundation / ARCore | **6.3.5**; ARCore required, depth optional |
+| XR Management / Core Utils | **4.5.4** / **2.5.1** |
+| Input / UI | Input System **1.17.0**, uGUI **2.0.0** |
+| SpacetimeDB SDK | **2.10.0**, git commit `33ac3e97b9d1461414a8918a5fceb32c1f56c428` |
+| SpacetimeDB generator | CLI **2.10.0** |
+
+The Editor release and package pins were checked against Unity's official
+release/package registries. [Unity 6.3 release notes](https://unity.com/releases/editor/whats-new/6000.3.30f1)
+and [AR Foundation setup](https://docs.unity3d.com/Packages/com.unity.xr.arfoundation@6.3/manual/project-setup/install-arfoundation.html)
+describe the host versions. The [SpacetimeDB Unity SDK](https://github.com/clockworklabs/com.clockworklabs.spacetimedbsdk/tree/v2.10.0)
+includes the BSATN runtime and source generator; no hand-copied SDK DLLs or NuGet
+importer are needed. The manifest lists modules used by the UI, runtime-created
+spheres, permissions and serialization. Unity's first successful import must
+generate and validate `Packages/packages-lock.json`; it has not been fabricated
+without an Editor resolution.
+
+`Launch.unity` references `PentaclesLaunch` and a real unlit sky material/shader.
+It composes the existing programmatic UI and connects onboarding to the hidden
+sky root. Android gets an XR Origin, tracked camera, AR session, camera
+background and ARCore loader. Editor Play mode gets a north-facing sky preview.
+The sky, location reporting and gameplay start after registration, or after a
+returning player's subscribed row arrives. The EventSystem and sky taps use the
+Input System together. GPS/compass calibration and real AR tracking still need
+device verification, including denied permissions and loss of tracking.
+
+The Oracle panel reads `MyOracleRequest` and `MyOracleReply`. The generated
+subscription includes the caller-filtered views; no raw Oracle table handles are
+present. Tokens are keyed by host/database so local testing does not reuse a
+production session. Existing tokens from an external host's old global preference
+key are not migrated automatically.
+
+## Shortest route to the first APK
+
+There is no Unity Editor/Hub in the checked local application paths, no detected
+local Unity license, no GitHub self-hosted runner, and no Unity-named repository
+Actions secrets. The user's selected target is Android. The shortest path is:
+
+1. Install [Unity Hub](https://unity.com/download) on the development machine,
+   sign in, and activate the appropriate Unity license for the account.
+2. Install **6000.3.30f1** with **Android Build Support**, **Android SDK & NDK
+   Tools**, and **OpenJDK**. A paid build service is not required for this local
+   path. Licensing eligibility/activation belongs to the account owner.
+3. Add this checkout's `unity/` directory in Hub. Allow package resolution and
+   compilation to finish. Open `Assets/Scenes/Launch.unity`.
+4. Run the command below. Fix any import/compiler/IL2CPP/Gradle failures, commit
+   the Editor-resolved package lock, and attach the actual APK and build record.
+
+```bash
+# From the repository root. Default macOS Hub path is detected automatically.
+export UNITY_EDITOR="/Applications/Unity/Hub/Editor/6000.3.30f1/Unity.app/Contents/MacOS/Unity"
+bun run check:unity
+bun run build:unity:android local
+```
+
+Outputs are `unity/Builds/android-local/Pentacles.apk`, `build.log`, and
+`build-result.json`. The record contains the source commit, Unity version, target,
+environment, result, output path, timestamp and build summary. A missing Editor
+exits 3 with `NotStarted`; import/licensing/compiler failure before the build
+method is `FailedBeforeBuild`. Neither counts as a successful player build.
+Build directories and credentials are ignored. APKs use the development/debug
+keystore, including production-target validation builds; this is not Play Store
+signing or publication.
+
+## Local and staging runtime checks
+
+Use a fresh local database, never a production deployment, for runtime validation:
+
+```bash
+# Terminal 1: SpacetimeDB 2.10.0, fresh ephemeral instance.
+spacetime start --listen-addr 127.0.0.1:3000 --in-memory --non-interactive
+
+# Terminal 2, repository root: publish only to the explicit loopback URL.
+spacetime publish --server http://127.0.0.1:3000 --module-path server --no-config pentacles-local
+bun run gen:unity
+
+# Android device attached by USB with developer mode enabled.
+adb reverse tcp:3000 tcp:3000
+adb install -r unity/Builds/android-local/Pentacles.apk
+adb shell am start -n com.cookingwithcastro.pentacles/com.unity3d.player.UnityPlayerActivity
+adb logcat -s Unity
+```
+
+Check subscription success, new-player onboarding, restart/resume, camera and
+location permission flows, compass alignment, star rendering/tapping, and the
+Oracle panel. A reply requires a local/staging Oracle worker or a locally answered
+request. The previous restored-staging/private-view rehearsal is recorded in
+[LEDGER_UNITY_REFRESH.md](LEDGER_UNITY_REFRESH.md); it is not a Unity runtime test.
+
+For an existing staging database, set `PENTACLES_SERVER_URI=wss://...` and
+`PENTACLES_DATABASE=<staging-name>`, then run `bun run build:unity:android staging`.
+Staging rejects `asol`. The launch scene stays local on disk; the build scene
+processor writes the selected target only into the build copy.
+
+`bun run build:unity:android production` selects
+`wss://maincloud.spacetimedb.com` / **`asol`** regardless of staging environment
+variables. This builds an APK only. Do not launch it for rehearsal. Production
+deployment, mainnet settlement and traffic changes remain with the release train.
+
+## CI route
+
+The **Unity Android** workflow runs source/asset checks on relevant pull requests.
+Its player job is manual only and uses the same shell build command on a licensed
+runner labelled `self-hosted, unity-android`. Set repository variable
+`UNITY_EDITOR` to that runner's executable and, optionally,
+`PENTACLES_STAGING_URI` / `PENTACLES_STAGING_DATABASE`. The runner needs Node,
+Python 3, Git, the pinned Editor and Android tools. It must already have a valid
+license; the workflow never accepts a license in the repository. It uploads the
+APK, log and JSON record. Do not dispatch until the runner exists.
+
+## Validation record — December 4, 2026
+
+- `bun run gen:unity`: passed; local Rust/WASM module compiled and C# regeneration
+  matched #79 exactly. Codegen reported unavailable optional `wasm-opt` and C#
+  formatter; neither is a C# compilation result.
+- `bun run check:unity`: four source-integrity tests passed, including every
+  serialized GUID/file ID, canonical script locations, current SDK table/reducer
+  names, private Oracle views and local/production configuration.
+- `bash -n scripts/build-unity-android.sh` and `git diff --check`: passed.
+- Android build command: **NotStarted**, missing licensed Editor. No APK, Unity
+  import, C# compilation, IL2CPP build, device run or Unity runtime test occurred.
+  The ignored local build directory contains the exact commit-specific result.
+
+The source checks cannot prove Unity compilation or device behavior. That remains
+the release gate, and #79 must remain draft until a real player build succeeds.
