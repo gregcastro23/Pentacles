@@ -60,10 +60,9 @@ row arrives. The star field and zone outlines share a north-aligned frame that
 follows camera translation each frame. Catalogue positions are updated once per
 second, and the launch material is shared across stars.
 
-Android shows one runtime-permission request at a time, and ARCore and GPS
-would otherwise ask in the same frame. When the sky opens, the camera and
-location are requested together; the AR session starts after that answer, so
-ARCore asks again only if the camera was refused. North alignment reads the
+Android shows one runtime-permission request at a time. When onboarding opens the
+sky, the client requests any missing camera and location permissions together.
+The AR session starts after the permission callback. North alignment reads the
 rotation-vector sensor through the Input System and adds Android's magnetic
 declination. The legacy `Input.compass` is not used: it reads 0 when Active
 Input Handling is the Input System package, and it measures the top of the
@@ -147,8 +146,8 @@ adb logcat -s Unity
 Check subscription success, new-player onboarding, restart/resume, camera and
 location permission flows, north alignment, star rendering/tapping, and the
 Oracle panel. A reply requires a local/staging Oracle worker or a locally answered
-request. The previous restored-staging/private-view rehearsal is recorded in
-[LEDGER_UNITY_REFRESH.md](LEDGER_UNITY_REFRESH.md); it is not a Unity runtime test.
+request. The [ledger refresh record](LEDGER_UNITY_REFRESH.md) documents the
+restored-staging and private-view rehearsals.
 
 For an existing staging database, set `PENTACLES_SERVER_URI=wss://...` and
 `PENTACLES_DATABASE=<staging-name>`, then run `bun run build:unity:android staging`.
@@ -162,10 +161,12 @@ deployment, mainnet settlement and traffic changes remain with the release train
 
 ## CI route
 
-Relevant pull requests run the **Unity Android** source checks. A tag matching
-`unity-android-check-*` also runs a GitHub-hosted build of its exact commit,
-including before the workflow reaches the default branch. The tagged build
-always uses the loopback database profile.
+On relevant pull requests the **Unity Android** workflow runs `source-checks`
+and `csharp-client`. The first checks assets and serialized references. The
+second compiles the generated bindings and exercises the local Rust module.
+After both pass, a tag matching `unity-android-check-*` runs the hosted Android
+player job on that commit using the loopback profile. The manual dispatch uses
+a licensed self-hosted runner. [Workflow](../.github/workflows/unity.yml)
 
 1. Configure the account's Unity activation method using GitHub Actions repository
    secrets. The workflow accepts `UNITY_EMAIL` and `UNITY_PASSWORD` together with

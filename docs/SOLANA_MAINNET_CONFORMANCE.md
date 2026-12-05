@@ -280,7 +280,7 @@ EVM, module and hygiene items this pass did not touch.
 
 ```
 1. Publish the module        (preflight → backup → publish → verify)
-2. bun run gen               (regenerate TS + C# bindings)
+2. bun run gen (TypeScript), then bun run gen:unity (Unity C#)
 3. anchor build && deploy to devnet, re-run the suites live
 4. Wire ASOL claim/redeem (open item 1), then re-run the bridge end to end
 5. Move upgrade authority to a Squads v4 vault

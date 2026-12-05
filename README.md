@@ -12,19 +12,21 @@ capturable zones, fought over star-by-star.
 > cache verification, and wiring the web client to the live module).
 >
 > **Testnet operations:** [`docs/TESTNET_DEPLOYMENT.md`](docs/TESTNET_DEPLOYMENT.md)
-> records the currently verified Solana Devnet, SpacetimeDB Maincloud, and
-> Railway feeder deployment, including the repeatable release and smoke-test
-> procedure. These resources are development infrastructure, not mainnet.
+> records the July 24, 2026 Solana Devnet, SpacetimeDB Maincloud, and Railway
+> feeder deployment. For Android build evidence and the remaining device checks,
+> see the [Unity build tracker](docs/UNITY_BUILD_TRACKER.md).
 
 ```
 Pentacles/
-├── Pentacles_GDD.html          # the Game Design Document — open in a browser
-├── pentacles.css               # GDD stylesheet
-├── README.md
+├── index.html                  # Vite web client entry
+├── public/
+│   ├── Pentacles_GDD.html      # Game Design Document
+│   ├── pentacles.css           # GDD stylesheet
+│   ├── star-catalog.js         # web copy of the 8,870-star catalogue
+│   └── sky.js                  # celestial math and Pentacle partition
 ├── docs/
-│   └── TESTNET_DEPLOYMENT.md  # deployed resources, release steps, verification
-├── star-catalog.js             # the real sky: 5,041 naked-eye stars (web client copy)
-├── sky.js                      # web client celestial math + pentacle partition
+│   ├── UNITY_BUILD_TRACKER.md  # Android build attempts and device checks
+│   └── TESTNET_DEPLOYMENT.md   # July 2026 deployment record
 ├── scripts/
 │   └── make_catalog.py         # regenerates both star catalogues from HYG
 ├── server/                     # SpacetimeDB module — Rust (authoritative state)
@@ -48,7 +50,7 @@ A standalone, lightweight 2D/AR-toggleable Web Client is now available in the pr
 
 ### Key Features:
 *   **Onboarding & Placements**: Enter date/time/location data to calculate chart placements, evaluate recommended factions by dignity score, and deterministically mint your starting deck of 40 cards.
-*   **The Real Sky, Fully Mapped**: Every naked-eye star (5,041 to magnitude 6.0, from the HYG catalogue) above your observer's horizon is computed live — alt/az from your lat/lon and the sidereal clock — and projected onto the Pentacle disk (zenith at the centre, the horizon at the rim). The pentagram partitions the visible hemisphere into the 11 zones, so every star from the rising **Ascendant** (marked live on the rim, with a compass rose) to the edge of the sky belongs to exactly one zone. The sky drifts through the zones in real time; stars below the 10° engagement band render dimmed and unstrikeable, mirroring the server gate.
+*   **The Real Sky, Fully Mapped**: Each star in the HYG catalogue (8,870 entries through magnitude 6.5) above your observer's horizon is computed live — alt/az from your lat/lon and the sidereal clock — and projected onto the Pentacle disk (zenith at the centre, the horizon at the rim). The pentagram partitions the visible hemisphere into the 11 zones, so every star from the rising **Ascendant** (marked live on the rim, with a compass rose) to the edge of the sky belongs to exactly one zone. The sky drifts through the zones in real time; stars below the 10° engagement band render dimmed and unstrikeable, mirroring the server gate.
 *   **The Wanderers — Planetary Agents in the Same Sky**: The ten bodies (real geocentric positions, the same low-precision ephemeris as `feeder/ephemeris.ts`) share the stars' plane — one projection, one disk — but at honest scale: they are far **closer** than any star, so they render much larger (faction-coloured glyph medallions with halos vs pinprick stars, which stay small until hovered and bloom under the cursor). Each planet is the **planetary agent of its associated degree** — the same agents from the `planetary-agents` project that answer in Word Duels. Its rack is seeded by its real ecliptic position, its tooltip gives sign/degree/altitude/transiting zone, and tapping its medallion opens the ✦ Words tab with that agent targeted. The dashed ecliptic is the road the agents walk.
 *   **Victory Spoils**: A won siege makes the conquered star yield a fresh Arcana — suit from the star's zone, pip rank from its sky position, stats scaled by its brightness, and a Scrabble **Letter** for your Word-Duel rack (capped at 100 cards with weakest-bench replacement, like the server economy).
 *   **Multi-Faction Auto-Siege Combat**: Star battles support up to all 10 factions contesting a single star simultaneously. Turn order is driven by card speeds, and bot cards automatically focus-fire on the strongest remaining faction.
@@ -66,9 +68,9 @@ The web client is a Vite app. The entry is `index.html`; the celestial data + ma
 logic (`public/client.js`) and the UI bindings (`public/app.js`) load as classic
 global scripts, while the npm-backed layer (`src/`) is bundled by Vite.
 ```bash
-npm install
-npm run dev          # Vite dev server with HMR (prints the local URL)
-npm run build        # Production build → ./dist
+bun install --frozen-lockfile
+bun run dev          # Vite dev server with HMR (prints the local URL)
+bun run build        # Production build → ./dist
 bun --bun run serve.ts   # Serves the ./dist build at http://localhost:8080/
 ```
 
@@ -86,36 +88,43 @@ vercel --prod
 
 ## SpacetimeDB — Maincloud
 
-| Key | Value |
+| Connection | Repository configuration |
 | --- | --- |
-| Database (module) name | `cookingwithcastrollc` |
-| Owner identity | `0xc2007058fefb90b9ffcd33379c03d135cbecadda7b901575d9b8ed8ca06ddb52` |
-| Host | `https://maincloud.spacetimedb.com` |
-| CLI tested against | `spacetime` v2.4.1 |
+| Unity launch scene and local APK | `ws://127.0.0.1:3000` / `pentacles-local` |
+| Unity staging APK | Explicit `PENTACLES_SERVER_URI` and `PENTACLES_DATABASE` at build time |
+| Unity production APK | `wss://maincloud.spacetimedb.com` / `asol` |
+| Web client | `VITE_SPACETIMEDB_DB`, with a source default of `pentacles` |
+| Cutover script | `SPACETIMEDB_DB`, with a default of `pentacles` |
+| C# generator and client SDK | SpacetimeDB 2.10.0 |
 
 ### 1 · Deploy the backend
 
+Backend deployment belongs to the release train. To build or rehearse the Unity
+client, start with [the Android host guide](docs/UNITY_ANDROID_HOST.md).
+For an approved backend release, set the target variables in the operator shell
+from the release record before using the cutover script.
+
 ```bash
-# From the repository root, authenticated as the database owner.
+: "${SPACETIMEDB_DB:?Set the approved database}" "${SPACETIMEDB_SERVER:?Set the approved server}"
+: "${SPACETIMEDB_URI:?Set the matching HTTP endpoint}"
+export SPACETIMEDB_DB SPACETIMEDB_SERVER SPACETIMEDB_URI
 ./scripts/prod-cutover.sh preflight
 ./scripts/prod-cutover.sh backup
 ./scripts/prod-cutover.sh publish
 ./scripts/prod-cutover.sh verify
 ```
 
-The cutover script builds from current source, backs up every readable table,
+The cutover script uses the module WASM, backs up readable tables,
 and refuses a migration that requires data deletion. Do not use
 `--delete-data=on-conflict` without a reviewed backup and explicit acceptance of
 the possible wipe. See the [testnet runbook](docs/TESTNET_DEPLOYMENT.md) for the
 release that was verified on 2026-07-24.
 
-**The full sky seeds itself.** `init` plants the brightest 512 stars immediately;
-`tick_sky` then backfills the rest of the embedded naked-eye catalogue
-(`server/src/catalog.rs` — **5,041 stars to magnitude 6.0**, generated from the
-HYG database) a batch per 10-second tick, so the whole sky is in within ~3
-minutes. An already-published module catches up the same way after an upgrade —
-the `star_seed_cursor` on `game_config` tracks progress and existing captures
-are never touched. To regenerate the catalogue (both the Rust and web copies):
+**Star catalogue.** The embedded HYG catalogue contains 8,870 stars through
+magnitude 6.5. A fresh module seeds the brightest 512 in `init`. Each
+`tick_sky` can add another 512, resuming from `star_seed_cursor`. The Unity
+renderer has a separate magnitude limit of 5.0 by default. To regenerate the
+Rust and web catalogues from HYG:
 
 ```bash
 curl -sL -o /tmp/hygdata.csv \
@@ -150,45 +159,44 @@ The launch scene composes the existing components below. It defaults to loopback
 - **`PentaclesLaunch`** creates an XR Origin, tracked AR camera and AR session,
   then wires `OnboardingUI.arSceneRoot` to the initially hidden sky/gameplay root.
   Existing players resume after their cached player row arrives. `NorthAlignment`
-  calibrates the AR frame to true North when GPS/compass/tracking are available.
+  aligns the Android sky to true north using the rotation-vector sensor,
+  location and AR tracking.
 - **`ChartCalculator.Build(birthUtc, lat, lon, timeKnown)`** turns real birth
   input into the `NatalChart` you pass to `CreatePlayer`. `TopFactions(chart)`
   gives the three choices to surface (server re-validates the pick).
-- **`SkyRenderer`** on the AR camera rig (align the AR session to true North) —
-  renders the live `star_node` catalogue, draws the horizon-anchored Pentacle,
-  colours zones/stars by faction, and turns a tap into `ResolveStarBattle`.
-- **`OnboardingUI`** on an empty object in your first scene — builds the birth
-  form, computes the chart + the three faction choices, and calls `CreatePlayer`.
-  Wire its `onComplete` (or assign `arSceneRoot`) to reveal the AR rig on success.
-  Flow logic is in `OnboardingController` if you'd rather use your own UI.
-- **`DeckPanel`** + **`BattlePanel`** on the AR rig — `DeckPanel` shows the live
-  hand (from `deck_slot` + `card`) and tracks selection; tapping a star opens
-  `BattlePanel`, which previews strike power, fires `ResolveStarBattle`, and reads
-  the `battle` row to show CAPTURED / repelled with the real score vs defense.
-- **`DuelPanel`** on the AR rig — the "⚔ Duel" button on a star queues a live
+- **`SkyRenderer`** shares the gameplay root with the panels. Its origin follows
+  the tracked camera. The stars and Pentacle translate with the camera while
+  their bearings stay fixed to the horizon.
+- **`OnboardingUI`** builds the birth form and offers three factions. The launch
+  scene wires `arSceneRoot` automatically. Registration or a returning player's
+  subscribed row opens the sky.
+- **`DeckPanel`** shows the hand from `deck_slot` and `card`. Tapping a star
+  opens **`BattlePanel`** to preview the strike. Confirming calls
+  `ResolveStarBattle` and the battle row supplies the result.
+- **`DuelPanel`** — the "⚔ Duel" button on a star queues a live
   duel for its zone; when a second player queues the same zone the server spawns
   a `duel`, both phones open this panel, assign one card per lane, and
   `commit_duel` resolves best-of-3 to swing the zone.
-- **`Oracle`** on the AR rig — the in-world advisor. It surfaces cadence-capped
+- **`Oracle`** — the in-world advisor. It surfaces cadence-capped
   nudges (a planet entering a favorable zone, the weather turning to your suit, a
   held zone slipping, a fresh reachable target) as toasts, with a Mute toggle —
   pure client-side heuristics, no service required. The top-right "✦ Oracle"
   button opens:
-- **`OraclePanel`** on the AR rig + the static **`OracleLore`** library — tips + chat + codex. An
+- **`OraclePanel`** + the static **`OracleLore`** library — tips + chat + codex. An
   instant heuristic tip, a free-text chat with Claude (a question → `ask_oracle`
   with a derived context summary, never birth data; the reply streams back via
   `my_oracle_reply`), and the browsable "Book of the Sky". Tips + codex work offline;
   chat needs the companion service running to answer.
-- **`Tutorial`** on the AR rig — an Oracle-narrated first-run walkthrough (the
+- **`Tutorial`** — an Oracle-narrated first-run walkthrough (the
   board → your chart-deck → the rotating weather → your first strike), shown once
   and replayable from the codex. **`LongPress`** + **`Tooltip`** add contextual
   help: long-press a card — or a star in the sky — to read what it is (and, for a
   star, why you can or can't strike it yet), with an "Ask the Oracle ›" escalation
   to chat.
-- **`CollectionPanel`** on the AR rig — a "✦ Cards" launcher opens your whole
+- **`CollectionPanel`** — a "✦ Cards" launcher opens your whole
   collection; tap a card then a matching copy to **fuse** them (`combine_cards`),
   leveling it up. Card widgets show a card's `✦ Lv`. A "Trade ⇄" button opens:
-- **`TradePanel`** on the AR rig — confirmed two-way trades. See your open trades
+- **`TradePanel`** — confirmed two-way trades. See your open trades
   (you give / you get) with Confirm + Cancel, or propose one: pick a partner,
   stake some of your cards and tap some of theirs (cards are public), and
   `propose_trade`; the swap commits only when both sides confirm.
@@ -218,20 +226,25 @@ private key or token. Railway must build `feeder/Dockerfile` with the repository
 root as its build context; the exact CLI configuration is in the
 [testnet runbook](docs/TESTNET_DEPLOYMENT.md#railway-feeder-release).
 
-### 4 · Run the Oracle service (Claude chat)
+### 4 · Run the Oracle service
+
+Use an owner identity for the selected local or staging database in the feeder
+environment. The Unity player subscribes to its own `MyOracleRequest` and
+`MyOracleReply` views. For a loopback rehearsal with synthetic replies, use the
+[C# client rehearsal](docs/UNITY_ANDROID_HOST.md#c-client-rehearsal).
 
 ```bash
 cd feeder
-bun add @anthropic-ai/sdk                        # once
-ANTHROPIC_API_KEY=sk-ant-... bun run oracle-service.ts
+bun install --frozen-lockfile
+SPACETIMEDB_URI=http://127.0.0.1:3000 SPACETIMEDB_DB=pentacles-local \
+  SPACETIME_TOKEN="${SPACETIME_TOKEN:?Set the local database owner token}" bun run oracle
 ```
 
-It polls `oracle_request` for unanswered questions, asks Claude (Haiku 4.5 for
-cacheable rules/lore, Sonnet 4.6 for live strategy; the rules system prompt is
-prompt-cached), and writes the reply back through the owner-gated `answer_oracle`
-— same `spacetime`-CLI owner auth as the feeder. It sees only the derived context
-summary the client attached, never birth data. The heuristic Oracle, tips, codex,
-and tutorial all work without it; this powers only the free-text chat.
+The worker subscribes to unanswered requests and periodically checks for missed
+rows. It tries the shared brain first and can use a direct Anthropic fallback
+when `ANTHROPIC_API_KEY` is configured. The worker writes replies through the
+owner-gated `answer_oracle` reducer. The in-game tips, codex and tutorial run
+on the client. [Oracle worker](feeder/oracle-service.ts)
 
 ## How the pieces map to the GDD
 
@@ -243,7 +256,7 @@ and tutorial all work without it; this powers only the free-text chat.
 | §06 Suits (environmental) | `combat::element_weather` — a zone's element favors its suit (×1.35 / opposite ×0.75); no card-vs-card counters |
 | Round weather (the Great Wheel) | `tick_sky` → `advance_round_clock` advances the world Ascendant (NYC) in `game_config.season_degree`; `zone_favored_suit` rotates the 12 signs through the 11 zones so each carries its own live element |
 | §07 Star → zone tug-of-war | `resolve_star_battle` + `strike_star_single` + `apply_control` (signed meter, flip at ±600; instant single-card Drag & Drop progressive strikes) |
-| §08 AR & ephemeris | `unity/Assets/Scripts/SkyMath.cs` + `SkyRenderer.cs` · `feeder/` + `push_ephemeris` · the full naked-eye star catalogue `server/src/catalog.rs` (5,041 stars, HYG-derived, regenerate with `scripts/make_catalog.py`), mirrored to the web client as `star-catalog.js` + `sky.js` |
+| §08 AR & ephemeris | `unity/Assets/Scripts/SkyMath.cs` + `SkyRenderer.cs` · `feeder/` + `push_ephemeris` · the full naked-eye star catalogue `server/src/catalog.rs` (8,870 stars, HYG-derived, regenerate with `scripts/make_catalog.py`), mirrored in `public/star-catalog.js` and projected by `public/sky.js` |
 | GPS engagement | `unity/Assets/Scripts/GpsService.cs` (single GPS authority, with editor fallback) → `set_location` (private `player_location`); `resolve_star_battle` & `strike_star_single` gate on `altitude_deg ≥ 10°`. `SkyRenderer` dims the 0–10° band and `BattlePanel` disables Strike with the reason, so the AR view matches the gate |
 | Deck curation | `set_loadout` (Active capped at 8) via a per-card loadout chip in `DeckPanel`/`CardView` (Active → Defense → Bench); `deploy_card` converts cards into `Loadout::Defense` sentinel garrisons to defend held stars against rival raids |
 | Zodiac seals (territory) | `sealed_suits` — a faction masters the elements of the signs sitting in the zones it holds; its cards of those suits fight at `combat::SEAL_BONUS` (×1.15) in sieges & duels. Derived from zone ownership + the rotating sky, so it shifts as the wheel turns |
