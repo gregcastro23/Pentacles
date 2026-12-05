@@ -2,7 +2,7 @@
 
 ## Outcome and boundary
 
-The current source completes registration → explicit queue → human seat → private
+The November 17 run completed registration → explicit queue → human seat → private
 twelve-card hand → legal play → reconnect → authoritative result against an
 isolated local SpacetimeDB 2.10 instance. Two independent test identities played
 24 cards across twelve tricks through real HTTP reducers and WebSocket
@@ -27,9 +27,9 @@ All existing avatar, practice and replay edits were preserved. See
   tricks. A delayed two-player test recorded trick two's lead in the same
   transaction that closed trick one. The server now starts that grace window at
   the last confirmed trick's `resolved_at`; subsequent seats still start at the
-  most recent play. No schema or binding change. This Rust change is loaded only
-  in disposable local databases; a future authorized rollout is required for
-  production to receive it.
+  most recent play. The November 27 module rollout included this fix. The
+  recorded production observations covered historical-agent rounds.
+  [Rollout evidence](BOARD_ROUND_REPLAY.md#production-rollout--2026-11-27)
 - **Missing private hands could appear as the local Active collection.** Live
   play now waits for the caller-scoped deal and applied subscriptions. Disconnect
   clears the view's private cards and disables play until fresh snapshots arrive.
@@ -48,7 +48,7 @@ All existing avatar, practice and replay edits were preserved. See
   ledger explains that score is counters plus melds, with the final-trick bonus
   already inside counters.
 
-## Verification
+## November 17 verification
 
 - `bun run test:client`: passes, including the existing 210 court tests and eight
   new multiplayer UI regressions in `tests/live-multiplayer.test.ts` (included in
@@ -75,19 +75,18 @@ All existing avatar, practice and replay edits were preserved. See
   these checks. Whitespace checks pass for this session's code changes; four
   earlier CSS files still have trailing blank-line warnings.
 
-Logs in OS temp:
+The logs and screenshots from that session were stored on the author’s machine.
+The checked-in harness reproduces the gameplay assertions with synthetic players.
+[Multiplayer smoke harness](../scripts/human-multiplayer-smoke.ts)
 
-- `/tmp/pentacles-human-live-client-final.log`
-- `/tmp/pentacles-human-live-rust.log`
-- `/tmp/pentacles-human-live-grace-red.log` and `/tmp/pentacles-human-live-grace.log`
-- `/tmp/pentacles-human-live-smoke-final.log`
-- `/tmp/pentacles-human-live-browser-round-final.log`
-- `/tmp/pentacles-human-live-build-final.log`
-- `/tmp/pentacles-human-live-build-smoke-final.log`
+## December 5 loopback rehearsal
 
-Screenshots are in
-`/Users/cookingwithcastro/.codex/visualizations/2026/11/17/01a1e9b8-e860-7492-ac77-187d533e008a/`:
-`human-multiplayer-mobile.jpg` and `human-multiplayer-result.jpg`.
+At main commit `25af54a`, a fresh release WASM ran on SpacetimeDB 2.10.0
+with the delayed-turn check enabled. Two human test identities completed 24
+legal plays across twelve tricks. The spectator saw no private hands, reconnect
+preserved the player's hand, and a second advance left settlement unchanged.
+The same run read back all three match archives, one human and two historical,
+and checked the public plays, trick outcomes and reward axes in each.
 
 ## Reproduce without touching production
 
@@ -97,56 +96,50 @@ loopback host, a `pentacles-human-test` name prefix and a separate local owner
 config. It overrides the production host for every test client. Tokens are never
 printed; test players use synthetic charts, not personal birth information.
 
-```sh
-# Terminal 1: no production feeder needed; data disappears when this process exits.
-spacetime start --listen-addr 127.0.0.1:3105 \
-  --data-dir /tmp/pentacles-human-live-20261117 --in-memory --non-interactive
+Run from the repository root after `bun install --frozen-lockfile`. Start the
+in-memory server in one terminal and stop it with Ctrl-C when finished.
 
-# Terminal 2: choose a fresh suffix; preserve the ordinary CLI account/config.
-cargo build --locked --offline --target wasm32-unknown-unknown --release --manifest-path server/Cargo.toml
-spacetime --config-path /tmp/pentacles-human-live-cli.toml publish \
-  --server http://127.0.0.1:3105 --no-config --yes \
-  --bin-path server/target/wasm32-unknown-unknown/release/pentacles_server.wasm \
-  pentacles-human-test-fresh
-chmod 600 /tmp/pentacles-human-live-cli.toml
-MULTIPLAYER_TEST_URI=http://127.0.0.1:3105 \
-MULTIPLAYER_TEST_DB=pentacles-human-test-fresh \
-MULTIPLAYER_TEST_OWNER_CONFIG=/tmp/pentacles-human-live-cli.toml \
-MULTIPLAYER_TEST_GRACE_CHECK=1 \
-  bun scripts/human-multiplayer-smoke.ts
+```sh
+spacetime start --listen-addr 127.0.0.1:3105 \
+  --data-dir "$(mktemp -d)" --in-memory --non-interactive
 ```
 
-Omit `MULTIPLAYER_TEST_GRACE_CHECK` for the quick journey. The default client suite
-does not start a server or write gameplay data.
+In a second terminal, build the module and run the harness. Keep this terminal
+open for the optional browser check so it retains the database name.
 
-For a browser run, start a separate Vite preview with
-`VITE_SPACETIMEDB_URI=http://127.0.0.1:3105` and the local database in
-`VITE_SPACETIMEDB_DB`. Use `http://localhost:5176/` for this test instead of the
-existing `127.0.0.1:5175` preview: cookies can cross ports on the same hostname,
-and a production-issued identity is invalid on the local server. Never clear the
-user's existing production identity to make a test connect.
+```sh
+scratch=$(mktemp -d)
+db=pentacles-human-test-$(date +%s)
+cargo build --locked --target wasm32-unknown-unknown --release --manifest-path server/Cargo.toml
+spacetime --config-path "$scratch/owner.toml" publish \
+  --server http://127.0.0.1:3105 --no-config --delete-data=never --yes=skip-login,migrate \
+  --bin-path server/target/wasm32-unknown-unknown/release/pentacles_server.wasm "$db"
+chmod 600 "$scratch/owner.toml"
+MULTIPLAYER_TEST_URI=http://127.0.0.1:3105 \
+MULTIPLAYER_TEST_DB="$db" \
+MULTIPLAYER_TEST_OWNER_CONFIG="$scratch/owner.toml" \
+MULTIPLAYER_TEST_GRACE_CHECK=1 \
+  bun --no-env-file scripts/human-multiplayer-smoke.ts
+```
 
-At session end the local server (3105) and preview (5176) remain running; check
-before starting another. Browser database: `pentacles-human-test`. Headless final
-database: `pentacles-human-test-api3`. The original 5175 preview was left intact.
-No test identity is a historical avatar or production participant.
+Omit `MULTIPLAYER_TEST_GRACE_CHECK` to skip the 46-second delay. For a browser
+check, start Vite with the same database selected. Use a fresh browser profile
+for the disposable identities.
 
-## Ordered next work
+```sh
+VITE_SPACETIMEDB_URI=http://127.0.0.1:3105 VITE_SPACETIMEDB_DB="$db" \
+  bun run dev --host localhost --port 5176 --strictPort
+```
 
-1. **Onboarding correctness and recovery.** Registration still uses a local
-   chart preview and fire-and-forget server registration. Make rejection
-   recoverable without silently presenting a completed live player; validate
-   missing/default inputs and birth-time/timezone semantics. The harness initially
-   supplied only one placement and received only three minted cards—another
-   reason not to treat incomplete charts as valid onboarding.
-2. **Names and action labels.** Round view uses House I while the live banner
-   still says House 0; map entries still mix Play/Skirmish/Watch terminology.
-   Apply shared zone names and explicit practice/live actions.
-3. **Scoring parity.** Practice still has its simplified ladder and zero melds.
-   Choose and document intended parity before changing it.
-4. **Operational multiplayer acceptance, separately authorized.** Verify actual
-   feeder muster/selection, queue fairness, grace auto-advance under real ticks,
-   abandoned-table cleanup and production version alignment on an appropriate
-   staging deployment. No server rollout was authorized by this session.
-5. Replay selection and measured startup/rendering costs remain in the replay
-   and playability docs. Do not redo completed avatar searches or replay work.
+Open `http://localhost:5176/`. To test a built preview, supply the same two
+`VITE_` variables **at build time**. The resulting bundle contains that target.
+
+## Follow-up
+
+The client now uses shared House, Spire and Crown names, explicit queue actions,
+and a practice round with melds and a frozen ladder. The original November
+backlog for those features has been implemented. [Zone guide](ZONES_AND_LIVE_PLAY.md) · [Gameplay quantities](MELEE_QUANTITIES.md) · [Replay follow-up](BOARD_ROUND_REPLAY.md#further-work)
+
+The harness opens rounds as the database owner. Feeder selection, queue
+fairness, abandoned-table cleanup and two-human acceptance on a deployed
+release still need their own evidence.

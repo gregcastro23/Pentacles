@@ -1,7 +1,5 @@
 # Pentacles: Solana Play-to-Earn & ESMS Elemental Economy Specification
-**Document Version:** 1.0.0-WIP  
-**Target Environments:** Solana Devnet / Mainnet-Beta & SpacetimeDB Maincloud (`cookingwithcastrollc`)  
-**Status:** Work In Progress — Architecture & Implementation Blueprint
+**Design proposal, version 1.0.0-WIP.** The reward treasury, `claim_sol_reward`, SOL purchase split and earnings examples below are proposed mechanics. The checked-in Pentacles program implements USDC StarVault staking and the transfer hook. ASOL issues ESMS. See the [program instructions](programs/pentacles-solana/src/lib.rs) and [Web3 stack](docs/WEB3_SOLANA_STACK.md) for the implemented contracts.
 
 ---
 
@@ -266,12 +264,14 @@ Players can burn or stake ESMS coins into the SpacetimeDB `jing_pool` or on-chai
 
 ---
 
-## 7. Verification, Testing & Cutover Matrix
+## 7. Proposed reward-system acceptance criteria
 
-| Stage | Target / Test Suite | Success Criteria |
-| :--- | :--- | :--- |
-| **Program Unit Tests** | `cargo test` in `programs/pentacles-solana` | Valid claim execution, replay rejection, expired deadline rejection, exact 75/25 SOL split. |
-| **Module Check** | `cargo check` in `server/` | Zero compilation errors, compatible schema updates. |
-| **Feeder Tests** | `bun test tests/solana-sync-service.test.ts` | Lossless u64/u128 parsing, program-ID scoped event decoding. |
-| **End-to-End Integration** | `bun scripts/solana-settlement-e2e.test.mjs` | Full loop: Play match $\to$ Earn reward $\to$ Attest voucher $\to$ Claim SOL on Devnet $\to$ Verify wallet balance. |
-| **Frontend Production Build** | `bun run build` | Vite build completes cleanly with zero asset bundle regressions. |
+| Area | Evidence needed for the proposed rewards |
+| --- | --- |
+| Solana program | Exercise the proposed SOL claim, replay rejection, expired deadline and 75/25 purchase split in program tests. |
+| Game module | Compile the candidate and compare its schema with the intended staging database. |
+| Feeder | Verify reward event decoding and amount precision with fixtures, then observe ingestion on a designated test cluster. |
+| End-to-end | On devnet, trace a match reward through voucher attestation, SOL claim and a confirmed wallet balance change. |
+| Web client | Build the proposed rewards UI and exercise its claim and error flows against that test deployment. |
+
+The existing [settlement test](scripts/solana-settlement-e2e.test.mjs) uses fixture transactions to check ESMS handling. A devnet SOL payout would require the proposed program instructions and a separate transaction record.
