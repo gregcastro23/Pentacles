@@ -14,9 +14,9 @@ public class Oracle : MonoBehaviour
 {
     public static Oracle Instance { get; private set; }
 
-    [Tooltip("Seconds between background scans for nudge-worthy changes.")]
+    [UnityEngine.TooltipAttribute("Seconds between background scans for nudge-worthy changes.")]
     public float ScanInterval = 5f;
-    [Tooltip("Minimum seconds between proactive nudges, so the Oracle never nags.")]
+    [UnityEngine.TooltipAttribute("Minimum seconds between proactive nudges, so the Oracle never nags.")]
     public float NudgeCooldown = 120f;
 
     public bool Muted { get; private set; }

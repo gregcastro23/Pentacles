@@ -1,5 +1,8 @@
 using System;
 using System.Collections;
+#if UNITY_ANDROID && !UNITY_EDITOR
+using UnityEngine.Android;
+#endif
 using UnityEngine;
 
 /// The single source of truth for the player's real-world location. It reports
@@ -21,10 +24,10 @@ public class GpsService : MonoBehaviour
     /// Mirrors server MIN_ALT_DEG so the client preview agrees with the gate.
     public const double MinEngageAltDeg = 10.0;
 
-    [Tooltip("Seconds between location reports to the server.")]
+    [UnityEngine.TooltipAttribute("Seconds between location reports to the server.")]
     public float ReportInterval = 30f;
 
-    [Tooltip("Only report when moved at least this many metres (cheap distance).")]
+    [UnityEngine.TooltipAttribute("Only report when moved at least this many metres (cheap distance).")]
     public float MinMoveMetres = 25f;
 
     [Header("Fallback when device GPS is unavailable (editor / denied permission)")]
@@ -50,17 +53,14 @@ public class GpsService : MonoBehaviour
         Longitude = FallbackLongitude;
         _usingDevice = false;
 
-#if UNITY_ANDROID
-        if (!UnityEngine.Android.Permission.HasUserAuthorizedPermission(
-                UnityEngine.Android.Permission.FineLocation))
-        {
-            UnityEngine.Android.Permission.RequestUserPermission(
-                UnityEngine.Android.Permission.FineLocation);
-            yield return new WaitForSeconds(2f); // the user may grant it asynchronously
-        }
+        bool locationAllowed = true;
+#if UNITY_ANDROID && !UNITY_EDITOR
+        // Shared with ARCore's camera prompt: Android allows one request at a time.
+        yield return DevicePermissions.Request();
+        locationAllowed = Permission.HasUserAuthorizedPermission(Permission.CoarseLocation);
 #endif
 
-        if (Input.location.isEnabledByUser)
+        if (locationAllowed && Input.location.isEnabledByUser)
         {
             Input.location.Start(desiredAccuracyInMeters: 10f, updateDistanceInMeters: 10f);
             int guard = 20; // ~20s to initialise

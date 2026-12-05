@@ -18,9 +18,9 @@ using SpacetimeDB.Types;
 
 public class OnboardingUI : MonoBehaviour
 {
-    [Tooltip("Invoked once the player is created on the server.")]
+    [UnityEngine.TooltipAttribute("Invoked once the player is created on the server.")]
     public UnityEvent onComplete = new();
-    [Tooltip("Optional: enabled on success (e.g. your AR sky rig).")]
+    [UnityEngine.TooltipAttribute("Optional: enabled on success (e.g. your AR sky rig).")]
     public GameObject arSceneRoot;
 
     static readonly string[] SignNames =

@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.XR;
@@ -51,19 +52,24 @@ public sealed class PentaclesLaunch : MonoBehaviour
 
 #if UNITY_ANDROID && !UNITY_EDITOR
         var session = new GameObject("AR Session");
+        session.SetActive(false); // ARCore asks for the camera on start; see StartSessionAfterPermissions.
         session.transform.SetParent(world.transform, false);
         session.AddComponent<ARSession>();
         session.AddComponent<ARInputManager>();
         cameraObject.AddComponent<ARCameraManager>();
         cameraObject.AddComponent<ARCameraBackground>();
+        // The same bindings AR Foundation's XR Origin (Mobile AR) uses: ARCore reports
+        // a HandheldARInputDevice, which has no tracking-state control, so the driver
+        // treats the pose as tracked once these controls resolve.
+        var position = new InputAction("Position", binding: "<XRHMD>/centerEyePosition", expectedControlType: "Vector3");
+        position.AddBinding("<HandheldARInputDevice>/devicePosition");
+        var rotation = new InputAction("Rotation", binding: "<XRHMD>/centerEyeRotation", expectedControlType: "Quaternion");
+        rotation.AddBinding("<HandheldARInputDevice>/deviceRotation");
         var pose = cameraObject.AddComponent<TrackedPoseDriver>();
-        pose.positionInput = new InputActionProperty(new InputAction("Position", InputActionType.Value,
-            "<XRHMD>/centerEyePosition"));
-        pose.rotationInput = new InputActionProperty(new InputAction("Rotation", InputActionType.Value,
-            "<XRHMD>/centerEyeRotation"));
-        pose.trackingStateInput = new InputActionProperty(new InputAction("Tracking State", InputActionType.Value,
-            "<XRHMD>/trackingState"));
+        pose.positionInput = new InputActionProperty(position);
+        pose.rotationInput = new InputActionProperty(rotation);
         rig.AddComponent<NorthAlignment>().Camera = camera.transform;
+        StartCoroutine(StartSessionAfterPermissions(world, session));
 #else
         // A deterministic north-facing preview; it never claims AR tracking.
         camera.transform.localRotation = Quaternion.Euler(-35, 0, 0);
@@ -86,4 +92,16 @@ public sealed class PentaclesLaunch : MonoBehaviour
         var onboarding = new GameObject("Onboarding").AddComponent<OnboardingUI>();
         onboarding.arSceneRoot = world;
     }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+    // Onboarding opens the sky; GpsService then asks for camera and location in one
+    // request. ARCore starts only after that answer, so its own camera prompt
+    // (shown only if the camera was refused) never overlaps the location prompt.
+    static IEnumerator StartSessionAfterPermissions(GameObject world, GameObject session)
+    {
+        yield return new WaitUntil(() => world.activeSelf);
+        yield return DevicePermissions.Request();
+        session.SetActive(true);
+    }
+#endif
 }

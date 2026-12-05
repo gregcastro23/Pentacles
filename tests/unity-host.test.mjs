@@ -82,3 +82,19 @@ test('launch defaults to loopback and the production build derives Maincloud aso
   assert.equal(manifest['com.unity.xr.arcore'], manifest['com.unity.xr.arfoundation']);
   assert.match(manifest['com.clockworklabs.spacetimedbsdk'], /#33ac3e97b9d1461414a8918a5fceb32c1f56c428$/);
 });
+
+test('Android camera pose, permissions and north alignment use supported paths', () => {
+  const launch = read('unity/Assets/Scripts/PentaclesLaunch.cs');
+  for (const binding of ['<XRHMD>/centerEyePosition', '<HandheldARInputDevice>/devicePosition',
+    '<XRHMD>/centerEyeRotation', '<HandheldARInputDevice>/deviceRotation'])
+    assert.ok(launch.includes(`"${binding}"`), `missing AR Foundation pose binding ${binding}`);
+  // Android drops a second permission request made while one is open.
+  assert.match(launch, /session\.SetActive\(false\)/);
+  assert.match(launch, /yield return DevicePermissions\.Request\(\);\s+session\.SetActive\(true\);/);
+  assert.match(read('unity/Assets/Scripts/GpsService.cs'), /yield return DevicePermissions\.Request\(\);/);
+  // Input System-only handling: the legacy compass reads 0 on Android, so north comes from the rotation vector.
+  assert.match(read('unity/ProjectSettings/ProjectSettings.asset'), /^ {2}activeInputHandler: 1$/m);
+  for (const path of handwritten)
+    assert.doesNotMatch(readFileSync(path, 'utf8'), /Input\.compass\./, `${path} reads the legacy compass`);
+  assert.match(read('unity/Assets/Scripts/NorthAlignment.cs'), /GetDevice<AndroidRotationVector>\(\)/);
+});

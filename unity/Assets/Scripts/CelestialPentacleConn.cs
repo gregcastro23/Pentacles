@@ -54,6 +54,8 @@ public class CelestialPentacleConn : MonoBehaviour
             .OnDisconnect(HandleDisconnect);
 
         var token = PlayerPrefs.GetString(TokenKey, "");
+        if (string.IsNullOrEmpty(token) && host == ProductionHost && databaseName == ProductionDatabase)
+            token = PlayerPrefs.GetString("stdb.token", ""); // Previous Maincloud-only bootstrap.
         if (!string.IsNullOrEmpty(token))
             builder = builder.WithToken(token);
 

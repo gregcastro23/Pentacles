@@ -31,20 +31,11 @@ Pentacles/
 │   ├── Cargo.toml
 │   └── src/{lib,types,tables,chart,combat,reducers,catalog}.rs
 ├── unity/                      # Unity client
-│   ├── CelestialPentacleConn.cs    # connection + reducer calls + FrameTick
-│   ├── ChartCalculator.cs          # birth input → NatalChart (placements/asc/MC)
-│   ├── SkyMath.cs                  # ecliptic ↔ equatorial ↔ horizontal ↔ world
-│   ├── PentacleGrid.cs             # the eleven-zone geometry (horizon-anchored)
-│   ├── SkyRenderer.cs              # AR renderer: stars + Pentacle + tap-to-attack
-│   ├── FactionData.cs              # faction glyphs/colours/doctrines (GDD §03)
-│   ├── OnboardingController.cs     # birth → TopFactions → CreatePlayer (flow logic)
-│   ├── OnboardingUI.cs             # drop-in birth-form + faction-select screen
-│   ├── UIKit.cs                    # shared programmatic-uGUI helpers
-│   ├── CardView.cs                 # one Tarot card widget
-│   ├── CombatPreview.cs            # client-side strike-power estimate
-│   ├── DeckPanel.cs                # live hand strip + selection + card-granted toast
-│   ├── BattlePanel.cs              # star-target overlay: strike + result
-│   └── DuelPanel.cs                # live PvP "Lane Skirmish" duel
+│   ├── Assets/Scenes/Launch.unity  # onboarding and AR sky entry point
+│   ├── Assets/Scripts/             # connection, GPS, sky, cards and Oracle
+│   ├── Assets/Autogen/             # SpacetimeDB 2.10 public C# bindings
+│   ├── Packages/                   # Unity SDK and AR package manifest
+│   └── ProjectSettings/            # Android player and launch scene settings
 └── feeder/                     # supervised Bun side-service network
     ├── push-ephemeris.ts           # real ephemeris → SpacetimeDB
     ├── solana-sync-service.ts      # Token-2022 logs → idempotent Maincloud sync

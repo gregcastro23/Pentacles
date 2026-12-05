@@ -17,11 +17,6 @@ The index-to-PR comparison found only the connection and Oracle panel changed
 outside generated bindings. No Unity host assets appeared in the PR's ancestor
 history, back to the original client commit `c9d4106`.
 
-Edits use a separate Pentacles Git worktree at `/private/tmp/pentacles-unity-host`,
-on `codex/unity-player-host`, based on that exact PR head. Its Git object store is
-also separate to avoid reading iCloud-backed packs. No Planetary Agents work is
-part of this change.
-
 All 26 existing handwritten scripts are moved, not copied, to `Assets/Scripts`.
 The chart calculator, GPS fallback, sky projection, onboarding, card/battle/duel
 panels, Oracle advisor and codex are reused. All refreshed generated C# remains
@@ -56,18 +51,29 @@ without an Editor resolution.
 
 `Launch.unity` references `PentaclesLaunch` and a real unlit sky material/shader.
 It composes the existing programmatic UI and connects onboarding to the hidden
-sky root. Android gets an XR Origin, tracked camera, AR session, camera
-background and ARCore loader. Editor Play mode gets a north-facing sky preview.
-The sky, location reporting and gameplay start after registration, or after a
-returning player's subscribed row arrives. The EventSystem and sky taps use the
-Input System together. GPS/compass calibration and real AR tracking still need
-device verification, including denied permissions and loss of tracking.
+sky root. Android gets an XR Origin, a camera driven by AR Foundation's standard
+handheld pose bindings, an AR session, camera background and ARCore loader.
+Editor Play mode gets a north-facing sky preview. The sky, location reporting
+and gameplay start after registration, or after a returning player's subscribed
+row arrives.
+
+Android shows one runtime-permission request at a time, and ARCore and GPS
+would otherwise ask in the same frame. When the sky opens, the camera and
+location are requested together; the AR session starts after that answer, so
+ARCore asks again only if the camera was refused. North alignment reads the
+rotation-vector sensor through the Input System and adds Android's magnetic
+declination. The legacy `Input.compass` is not used: it reads 0 when Active
+Input Handling is the Input System package, and it measures the top of the
+screen, which has no stable heading while the phone is held up at the sky. The
+EventSystem and sky taps also use the Input System. Permission prompts, north
+alignment and AR tracking still need device verification, including denied
+permissions and loss of tracking.
 
 The Oracle panel reads `MyOracleRequest` and `MyOracleReply`. The generated
 subscription includes the caller-filtered views; no raw Oracle table handles are
 present. Tokens are keyed by host/database so local testing does not reuse a
-production session. Existing tokens from an external host's old global preference
-key are not migrated automatically.
+production session. The production build can reuse an existing Maincloud token saved by the previous
+bootstrap when the installation shares its preference store.
 
 ## Shortest route to the first APK
 
@@ -121,7 +127,7 @@ adb logcat -s Unity
 ```
 
 Check subscription success, new-player onboarding, restart/resume, camera and
-location permission flows, compass alignment, star rendering/tapping, and the
+location permission flows, north alignment, star rendering/tapping, and the
 Oracle panel. A reply requires a local/staging Oracle worker or a locally answered
 request. The previous restored-staging/private-view rehearsal is recorded in
 [LEDGER_UNITY_REFRESH.md](LEDGER_UNITY_REFRESH.md); it is not a Unity runtime test.
@@ -145,7 +151,9 @@ runner labelled `self-hosted, unity-android`. Set repository variable
 `PENTACLES_STAGING_URI` / `PENTACLES_STAGING_DATABASE`. The runner needs Node,
 Python 3, Git, the pinned Editor and Android tools. It must already have a valid
 license; the workflow never accepts a license in the repository. It uploads the
-APK, log and JSON record. Do not dispatch until the runner exists.
+APK, log and JSON record. GitHub enables manual dispatch once this workflow
+exists on the default branch. To validate the draft before merge, check out the
+candidate on the licensed machine and run the shell command directly.
 
 ## Validation record — December 4, 2026
 
@@ -155,6 +163,10 @@ APK, log and JSON record. Do not dispatch until the runner exists.
 - `bun run check:unity`: four source-integrity tests passed, including every
   serialized GUID/file ID, canonical script locations, current SDK table/reducer
   names, private Oracle views and local/production configuration.
+- The module passed 141 Rust tests with one ignored. A disposable loopback
+  SpacetimeDB instance accepted all 67 SQL queries in the generated C#
+  subscription as an anonymous client, including both private Oracle views.
+  The initial update contained 1,024 stars and 11 zones.
 - `bash -n scripts/build-unity-android.sh` and `git diff --check`: passed.
 - Android build command: **NotStarted**, missing licensed Editor. No APK, Unity
   import, C# compilation, IL2CPP build, device run or Unity runtime test occurred.

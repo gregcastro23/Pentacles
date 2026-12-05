@@ -431,7 +431,7 @@ public static class ChartCalculator
         return 0;
     }
 
-    static int SignRuler(int sign) => sign % 12 switch
+    static int SignRuler(int sign) => (sign % 12) switch
     {
         0 => 4, 1 => 3, 2 => 2, 3 => 1, 4 => 0, 5 => 2,
         6 => 3, 7 => 9, 8 => 5, 9 => 6, 10 => 7, _ => 8,
