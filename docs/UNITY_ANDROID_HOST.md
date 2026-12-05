@@ -58,7 +58,9 @@ sky root. Android gets an XR Origin, a camera driven by AR Foundation's standard
 handheld pose bindings, an AR session, camera background and ARCore loader.
 Editor Play mode gets a north-facing sky preview. The sky, location reporting
 and gameplay start after registration, or after a returning player's subscribed
-row arrives.
+row arrives. The star field and zone outlines share a north-aligned frame that
+follows camera translation each frame. Catalogue positions are updated once per
+second, and the launch material is shared across stars.
 
 Android shows one runtime-permission request at a time, and ARCore and GPS
 would otherwise ask in the same frame. When the sky opens, the camera and
@@ -199,21 +201,19 @@ same files as the workstation shell command.
 
 ## Validation record — December 4–5, 2026
 
-- `bun run gen:unity`: passed; local Rust/WASM module compiled and the original C# regeneration
-  matched #79. Regeneration with the enum-index fix reproduces the committed client. Codegen reported unavailable optional `wasm-opt` and C#
-  formatter; neither is a C# compilation result.
-- `bun run check:unity`: five source-integrity tests passed, including Android camera pose,
-  shared permissions, north alignment, every
-  serialized GUID/file ID, canonical script locations, current SDK table/reducer
-  names, private Oracle views and local/production configuration.
-- The module passed 141 Rust tests with one ignored. A disposable loopback
-  SpacetimeDB instance accepted all 67 SQL queries in the generated C#
-  subscription as an anonymous client, including both private Oracle views.
-  The initial update contained 1,024 stars and 11 zones.
-- `bash -n scripts/build-unity-android.sh` and `git diff --check`: passed.
-- Android build command: **NotStarted**, missing licensed Editor. No APK, Unity
-  import, C# compilation, IL2CPP build, device run or Unity runtime test occurred.
-  The ignored local build directory contains the exact commit-specific result.
-
-The source checks cannot prove Unity compilation or device behavior. That remains
-the release gate, and #79 must remain draft until a real player build succeeds.
+- The .NET 8 C# build completed with **zero warnings and zero errors**.
+  The Rust module accepted all three factions offered for each of two birth
+  charts, one timed and one untimed. A client subscription received 512 stars
+  and 11 zones in its initial snapshot. Reconnection restored the same player.
+  Two independent players each saw only their own Oracle request and reply,
+  including after a fresh subscription. The owner answered via the generated
+  C# reducer. [Passing C# rehearsal at `2d01755`](https://github.com/gregcastro23/Pentacles/actions/runs/47537631915/job/145728511120)
+- `bun run gen:unity` reproduced the committed bindings including the three
+  enum-index adapters. All 301 asset GUIDs and all five source-integrity
+  tests passed. Both build scripts passed Bash syntax checks.
+- The module passed 141 Rust tests with one ignored. The earlier CLI rehearsal
+  accepted all 67 generated subscription queries on a disposable database.
+- The local Android build recorded **NotStarted** because the pinned Editor
+  is unavailable. The tagged hosted player requires Unity activation. Unity
+  project import, compilation of engine-facing scripts, IL2CPP, Gradle and
+  on-device validation remain open. Keep #79 draft until a real APK succeeds.

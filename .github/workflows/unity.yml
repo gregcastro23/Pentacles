@@ -64,7 +64,7 @@ jobs:
 
   player:
     if: github.event_name == 'workflow_dispatch'
-    needs: source-checks
+    needs: [source-checks, csharp-client]
     # Register a licensed runner only when ready. PRs never execute on it.
     runs-on: [self-hosted, unity-android]
     timeout-minutes: 45
@@ -90,7 +90,7 @@ jobs:
 
   hosted-player:
     if: github.event_name == 'push'
-    needs: source-checks
+    needs: [source-checks, csharp-client]
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
