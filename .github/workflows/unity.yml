@@ -110,6 +110,7 @@ jobs:
           # The container supplies its own SDK, NDK and OpenJDK.
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
           df -h "$GITHUB_WORKSPACE"
+          echo "BUILD_OWNER=$(id -u):$(id -g)" >> "$GITHUB_ENV"
       - name: Build local-target ARM64 APK
         uses: game-ci/unity-builder@d58755728721f9161882dc79ea5818bb2f3ad64e # v4.7.0
         env:
@@ -123,6 +124,7 @@ jobs:
           # unityci/editor:ubuntu-6000.3.30f1-android-4, linux/amd64
           customImage: unityci/editor@sha256:cc32d679fd23a12be2b280afa01a1ace8bd23d498e3f2400cd4b7d5bbfd5ee12
           buildMethod: Pentacles.Editor.AndroidBuild.Build
+          chownFilesTo: ${{ env.BUILD_OWNER }}
           buildsPath: unity/Builds/hosted
           buildName: Pentacles
           versioning: None

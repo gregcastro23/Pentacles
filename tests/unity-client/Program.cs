@@ -54,6 +54,15 @@ using var returning = new TestClient(server, database, savedToken);
 Check(returning.Identity.Equals(guest) && returning.Conn.Db.Player.Identity.Find(guest)?.Handle == "Returning Seeker", "token resume");
 using var observer = new TestClient(server, database);
 Check(!observer.Identity.Equals(guest) && observer.Conn.Db.MyNatalChart.Count == 0, "independent observer");
+// Compare the enum lookups with the same table snapshots after loading the deck.
+var db = returning.Conn.Db;
+Check(db.DeckSlot.Count > 0, "seeded deck slots");
+foreach (var loadout in Enum.GetValues<Loadout>())
+    Check(db.DeckSlot.Loadout.Filter(loadout).Count() == db.DeckSlot.Iter().Count(row => row.Loadout == loadout), "deck loadout index");
+foreach (var body in Enum.GetValues<Planet>())
+    Check(db.Ephemeris.Body.Find(body) == db.Ephemeris.Iter().SingleOrDefault(row => row.Body == body), "ephemeris index");
+foreach (var state in Enum.GetValues<MeleeState>())
+    Check(db.MeleeTable.State.Filter(state).Count() == db.MeleeTable.Iter().Count(row => row.State == state), "melee state index");
 Console.WriteLine("Token resume restored the same player. Private natal data stayed with its owner.");
 
 foreach (var (client, question) in new[] { (returning, "Which star is rising?"), (observer, "Where is the crown?") })
