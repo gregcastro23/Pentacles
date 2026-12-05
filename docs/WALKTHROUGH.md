@@ -34,4 +34,6 @@ git diff -- src/module_bindings
 
 The release build produces `server/target/wasm32-unknown-unknown/release/pentacles_server.wasm` with Cargo's default target directory. The generator uses the local `server/` module and runs the repository's binding patch. Review added, removed and modified files before committing. [Generator definition](../package.json) · [Binding patch](../scripts/patch-bindings.mjs)
 
+On December 5, 2026, running `bun run gen` with CLI 2.10.0 against `25af54a` and comparing with the tracked TypeScript bindings produced seven file differences. The generator added files for the private `connected_session` and `sky_tick_state` tables and the `on_client_connected` and `on_client_disconnected` reducers. It also updated `index.ts`, `types.ts` and `types/reducers.ts`. The generator includes private definitions. Server-side table visibility still controls reads. [Table declarations](../server/src/tables.rs) · [Lifecycle reducers](../server/src/reducers.rs)
+
 For two-identity checks on disposable data, use the [private-read rehearsal](PRIVATE_PLAYER_READS_VERIFICATION.md) or the [local multiplayer harness](HUMAN_MULTIPLAYER.md). Schema and deployment checks for a release have their own [publish runbook](SOLANA_SPACETIMEDB_PUBLISH_RUNBOOK.md).
