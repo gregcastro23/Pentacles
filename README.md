@@ -128,9 +128,9 @@ python3 scripts/make_catalog.py /tmp/hygdata.csv
 Open **`unity/`** in Unity Hub using **6000.3.30f1** with Android Build Support
 (SDK, NDK and OpenJDK). The repository now contains the host project, pinned
 AR Foundation/ARCore 6.3.5 packages, SpacetimeDB C# SDK 2.10.0, and the single
-launch scene **`Assets/Scenes/Launch.unity`**. See the
-[Android host and build record](docs/UNITY_ANDROID_HOST.md) for licensing,
-local-device setup, the build command, and remaining validation.
+launch scene **`Assets/Scenes/Launch.unity`**. For the current candidate, APK
+status, and next action, see the [Unity build tracker](docs/UNITY_BUILD_TRACKER.md).
+For Editor setup and device commands, see the [Android host guide](docs/UNITY_ANDROID_HOST.md).
 
 ```bash
 # Run from the repository root; generation builds the local module, never publishes it.

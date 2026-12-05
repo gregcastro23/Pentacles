@@ -1,9 +1,7 @@
 # Unity Android host
 
-The Unity release gate is still open: this host has not been imported, compiled,
-or built by a licensed Unity Editor. Source checks and binding generation are
-separate from that gate. Keep #79 draft until an actual Android player build
-succeeds, then record the APK and device verification before release.
+For the last attempted commit, CI evidence, and device validation status, see the
+[Unity Android build tracker](UNITY_BUILD_TRACKER.md).
 
 ## What was recovered
 
