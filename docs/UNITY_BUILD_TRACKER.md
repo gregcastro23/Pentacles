@@ -40,3 +40,7 @@ Append a row for each player attempt and update the candidate table above. A ret
 | Camera and GPS permissions | Pending APK | Check grant and denial paths and the location fallback. |
 | AR sky | Pending APK | Check camera background, north alignment, star and zone positions while turning and walking, tracking recovery, and star selection. |
 | Private Oracle | Pending APK | Ask and receive a local or staging reply, then confirm that a second identity cannot see the exchange. |
+
+## Future platforms
+
+The [iPhone AR roadmap](UNITY_IOS_ROADMAP.md) tracks the proposed Apple port and first physical-device milestone. Its start date is open.

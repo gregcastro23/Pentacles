@@ -131,6 +131,7 @@ AR Foundation/ARCore 6.3.5 packages, SpacetimeDB C# SDK 2.10.0, and the single
 launch scene **`Assets/Scenes/Launch.unity`**. For the current candidate, APK
 status, and next action, see the [Unity build tracker](docs/UNITY_BUILD_TRACKER.md).
 For Editor setup and device commands, see the [Android host guide](docs/UNITY_ANDROID_HOST.md).
+The planned Apple port is outlined in the [iPhone AR roadmap](docs/UNITY_IOS_ROADMAP.md).
 
 ```bash
 # Run from the repository root; generation builds the local module, never publishes it.
