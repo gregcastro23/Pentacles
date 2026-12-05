@@ -19,8 +19,8 @@ The training-deck check also corrected Roman-numeral Major cards that previously
 
 The full client suite passed. After the training-card correction, 50 focused tests passed; the final keyboard regression, training suite, production build, smoke tests, and scoped whitespace checks also passed. Phone verification at 390×844 confirmed no horizontal overflow and fixed navigation outside the scrolling detail page. The existing large-main-chunk build warning remains. No server, schema, or database changes are required.
 
-## Production verification
+## Production verification on November 28, 2026
 
-Deployment `dpl_51TPnSZzyu9LPq8FBocSE7gP5S25` is live on both `pentacles.alchm.kitchen` and `pentacles.vercel.app`. Both returned HTTP 200, all five existing security headers, and the tested HTML SHA-256 `0026c16d8e84f65bad623f32516911e28454d66df6ed37bf51328c6986ae8b79`.
+Deployment `dpl_51TPnSZzyu9LPq8FBocSE7gP5S25` served both `pentacles.alchm.kitchen` and `pentacles.vercel.app` during this check. Both returned HTTP 200, all five existing security headers, and the tested HTML SHA-256 `0026c16d8e84f65bad623f32516911e28454d66df6ed37bf51328c6986ae8b79`.
 
 Production browser checks opened The Magician from the sky sidebar with no fusion bar, viewed all seven Sacred ratings, followed the management action into My Pentacles, inspected a collection card with explicit siege/loadout actions, advanced planetary information with keyboard arrows, and returned focus to the same collection card. Browser error logs were empty. No live play, fusion, or loadout action was submitted during verification.
