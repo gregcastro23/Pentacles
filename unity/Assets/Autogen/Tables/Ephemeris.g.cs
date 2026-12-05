@@ -17,9 +17,10 @@ namespace SpacetimeDB.Types
         {
             public override string RemoteTableName => "ephemeris";
 
-            public sealed class BodyUniqueIndex : UniqueIndexBase<Planet>
+            public sealed class BodyUniqueIndex : UniqueIndexBase<int>
             {
-                protected override Planet GetKey(Ephemeris row) => row.Body;
+                protected override int GetKey(Ephemeris row) => (int)row.Body;
+                public Ephemeris? Find(Planet value) => base.Find((int)value);
 
                 public BodyUniqueIndex(EphemerisHandle table) : base(table) { }
             }

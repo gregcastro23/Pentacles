@@ -129,10 +129,16 @@ bun test tests/pentacles-solana.test.ts
 
 ## SpacetimeDB release and binding sync
 
-Authenticate as the database owner and use the safe cutover workflow:
+The database name in the July table identifies the historical deployment.
+For a subsequent release, authenticate as its database owner and use the target
+from the release record. The script reads `SPACETIMEDB_DB`, `SPACETIMEDB_SERVER`
+and `SPACETIMEDB_URI` from the environment.
 
 ```bash
-spacetime list
+: "${SPACETIMEDB_DB:?Set the approved database}" "${SPACETIMEDB_SERVER:?Set the approved server}"
+: "${SPACETIMEDB_URI:?Set the matching HTTP endpoint}"
+export SPACETIMEDB_DB SPACETIMEDB_SERVER SPACETIMEDB_URI
+spacetime list --server "$SPACETIMEDB_SERVER"
 ./scripts/prod-cutover.sh preflight
 ./scripts/prod-cutover.sh backup
 ./scripts/prod-cutover.sh publish
@@ -145,12 +151,14 @@ incompatible, it stops instead of wiping Maincloud. The explicit
 used during the verified session is acceptable only after a reviewed backup and
 when data loss has been explicitly authorized.
 
-After every schema publish, regenerate both clients from the repository root:
+For the current client branches, regenerate both sets of bindings from the same
+reviewed `server/` source used for the publish. Run these commands at the repo root.
 
 ```bash
 bun run gen
-spacetime generate --lang csharp --module-path server \
-  --out-dir unity/Assets/Autogen -y
+bun run gen:unity
+bun run check:unity
+git status --short -- src/module_bindings unity/Assets/Autogen
 git diff -- src/module_bindings unity/Assets/Autogen
 ```
 

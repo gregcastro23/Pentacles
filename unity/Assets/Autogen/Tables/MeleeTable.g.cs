@@ -26,9 +26,10 @@ namespace SpacetimeDB.Types
 
             public readonly OpenedAtIndex OpenedAt;
 
-            public sealed class StateIndex : BTreeIndexBase<MeleeState>
+            public sealed class StateIndex : BTreeIndexBase<int>
             {
-                protected override MeleeState GetKey(MeleeTable row) => row.State;
+                protected override int GetKey(MeleeTable row) => (int)row.State;
+                public IEnumerable<MeleeTable> Filter(MeleeState value) => base.Filter((int)value);
 
                 public StateIndex(MeleeTableHandle table) : base(table) { }
             }
