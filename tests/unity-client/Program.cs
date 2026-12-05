@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text.Json;
 using SpacetimeDB;
 using SpacetimeDB.Types;
@@ -16,7 +15,8 @@ using var http = new HttpClient(new HttpClientHandler { UseProxy = false, AllowA
 using var identityResponse = await http.PostAsync("/v1/identity", null);
 identityResponse.EnsureSuccessStatusCode();
 using var owner = JsonDocument.Parse(await identityResponse.Content.ReadAsStringAsync());
-http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", owner.RootElement.GetProperty("token").GetString());
+string ownerToken = owner.RootElement.GetProperty("token").GetString();
+http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
 using var wasm = File.OpenRead(args[1]);
 using var module = new StreamContent(wasm);
 using var published = await http.PutAsync($"/v1/database/{database}", module);
@@ -65,17 +65,16 @@ foreach (var state in Enum.GetValues<MeleeState>())
     Check(db.MeleeTable.State.Filter(state).Count() == db.MeleeTable.Iter().Count(row => row.State == state), "melee state index");
 Console.WriteLine("Token resume restored the same player. Private natal data stayed with its owner.");
 
+using var responder = new TestClient(server, database, ownerToken);
 foreach (var (client, question) in new[] { (returning, "Which star is rising?"), (observer, "Where is the crown?") })
 {
     client.Conn.Reducers.AskOracle(question, "synthetic device rehearsal", false);
     client.Until(() => client.Conn.Db.MyOracleRequest.Iter().Any(row => row.Question == question), "private request");
     var request = client.Conn.Db.MyOracleRequest.Iter().Single();
     string answer = $"Fixture answer to {question}";
-    using var accepted = await http.PostAsJsonAsync($"/v1/database/{database}/call/answer_oracle",
-        new object[] { request.RequestId, answer, "fixture" });
-    accepted.EnsureSuccessStatusCode();
+    responder.Conn.Reducers.AnswerOracle(request.RequestId, answer, "fixture");
     client.Until(() => client.Conn.Db.MyOracleReply.RequestId.Find(request.RequestId)?.Text == answer
-        && client.Conn.Db.MyOracleRequest.RequestId.Find(request.RequestId)?.Answered == true, "private reply");
+        && client.Conn.Db.MyOracleRequest.RequestId.Find(request.RequestId)?.Answered == true, "private reply", responder);
 }
 
 // Check fresh snapshots after both replies exist as well as the live insert callbacks.
@@ -131,12 +130,13 @@ sealed class TestClient : IDisposable
         if (failure != null) throw new InvalidOperationException("SpacetimeDB client failed", failure);
     }
 
-    public void Until(Func<bool> ready, string operation)
+    public void Until(Func<bool> ready, string operation, TestClient peer = null)
     {
         var timer = Stopwatch.StartNew();
         while (!ready())
         {
             Tick();
+            peer?.Tick();
             if (timer.Elapsed > TimeSpan.FromSeconds(30)) throw new TimeoutException(operation);
             Thread.Sleep(10);
         }
