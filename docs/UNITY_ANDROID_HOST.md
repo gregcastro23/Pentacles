@@ -77,9 +77,8 @@ bootstrap when the installation shares its preference store.
 
 ## Shortest route to the first APK
 
-There is no Unity Editor/Hub in the checked local application paths, no detected
-local Unity license, no GitHub self-hosted runner, and no Unity-named repository
-Actions secrets. The user's selected target is Android. The shortest path is:
+The selected target is an Android device-validation APK. A maintainer with a Unity
+license can use the hosted CI route below or build on a licensed workstation.
 
 1. Install [Unity Hub](https://unity.com/download) on the development machine,
    sign in, and activate the appropriate Unity license for the account.
@@ -144,23 +143,48 @@ deployment, mainnet settlement and traffic changes remain with the release train
 
 ## CI route
 
-The **Unity Android** workflow runs source/asset checks on relevant pull requests.
-Its player job is manual only and uses the same shell build command on a licensed
-runner labelled `self-hosted, unity-android`. Set repository variable
-`UNITY_EDITOR` to that runner's executable and, optionally,
-`PENTACLES_STAGING_URI` / `PENTACLES_STAGING_DATABASE`. The runner needs Node,
-Python 3, Git, the pinned Editor and Android tools. It must already have a valid
-license; the workflow never accepts a license in the repository. It uploads the
-APK, log and JSON record. GitHub enables manual dispatch once this workflow
-exists on the default branch. To validate the draft before merge, check out the
-candidate on the licensed machine and run the shell command directly.
+Relevant pull requests run the **Unity Android** source checks. A tag matching
+`unity-android-check-*` also runs a GitHub-hosted build of its exact commit,
+including before the workflow reaches the default branch. The tagged build
+always uses the loopback database profile.
 
-## Validation record — December 4, 2026
+1. Configure the account's Unity activation method using GitHub Actions repository
+   secrets. The workflow accepts `UNITY_EMAIL` and `UNITY_PASSWORD` together with
+   either `UNITY_LICENSE` or `UNITY_SERIAL`. Choose the method applicable to the
+   license. [GameCI activation instructions](https://game.ci/docs/github/activation/)
+2. From the reviewed commit, run the commands below. If the activation check
+   already ran for this commit, use **Re-run failed jobs** on that run after
+   configuring the secrets. This preserves the original SHA.
+3. On success, download `pentacles-android-<commit>`. It contains
+   `Builds/hosted/Android/Pentacles.apk`, the SHA-256 checksum, the JSON build
+   record, and the Editor-resolved `Packages/packages-lock.json` when present.
+   Commit the verified lock and use the local-device checks above on that APK.
+   The Unity console and build diagnostics are in the workflow job log.
+
+```bash
+check_tag="unity-android-check-$(git rev-parse --short HEAD)"
+git tag "$check_tag" HEAD
+git push origin "refs/tags/$check_tag"
+```
+
+The hosted job pins the GameCI builder and the Linux Android Editor image.
+It verifies the APK archive, the ARM64 IL2CPP library, and the commit, profile,
+Editor version and result in the build record before uploading the artifact.
+
+A licensed self-hosted runner labelled `self-hosted, unity-android` can use the
+manual workflow after it reaches the default branch. Set repository variable
+`UNITY_EDITOR` to its Editor executable. For staging, also set
+`PENTACLES_STAGING_URI` and `PENTACLES_STAGING_DATABASE`. The runner needs
+Node, Python 3, Git and Android Build Support. The manual workflow uploads the
+same files as the workstation shell command.
+
+## Validation record — December 4–5, 2026
 
 - `bun run gen:unity`: passed; local Rust/WASM module compiled and C# regeneration
   matched #79 exactly. Codegen reported unavailable optional `wasm-opt` and C#
   formatter; neither is a C# compilation result.
-- `bun run check:unity`: four source-integrity tests passed, including every
+- `bun run check:unity`: five source-integrity tests passed, including Android camera pose,
+  shared permissions, north alignment, every
   serialized GUID/file ID, canonical script locations, current SDK table/reducer
   names, private Oracle views and local/production configuration.
 - The module passed 141 Rust tests with one ignored. A disposable loopback

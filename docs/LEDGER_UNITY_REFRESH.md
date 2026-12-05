@@ -74,8 +74,7 @@ four feeder health rows were healthy, and the owner query found zero stakes
 with positive `pending_essence`. Recheck pending claims immediately before
 publishing and reconcile any new ones with their settlement receipts.
 
-The remaining PR gate is an import and player build in the release AR
-Foundation project. This repository supplies the scripts and generated C#
-bindings. Its documented setup imports them into a host project. Use the
-production database name `asol` in the release Inspector configuration and
-coordinate the client reconnect when publishing the schema.
+The remaining PR gate is a successful Android player build from the in-repo
+[AR Foundation host](UNITY_ANDROID_HOST.md). Its validation APK uses the local
+database. The production build profile selects Maincloud `asol`. Coordinate
+the client reconnect with the release train when publishing the schema.

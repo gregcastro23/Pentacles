@@ -33,7 +33,9 @@ namespace Pentacles.Editor
         public static void Build()
         {
             string profile = Argument("-pentaclesEnvironment", "local");
-            string output = Path.GetFullPath(Argument("-pentaclesOutput", $"Builds/android-{profile}/Pentacles.apk"));
+            // GameCI supplies an absolute -customBuildPath in its mounted workspace.
+            string output = Path.GetFullPath(Argument("-pentaclesOutput", Argument("-customBuildPath",
+                $"Builds/android-{profile}/Pentacles.apk")));
             Directory.CreateDirectory(Path.GetDirectoryName(output));
             var result = new Result
             {
@@ -56,7 +58,9 @@ namespace Pentacles.Editor
                     scenes = new[] { LaunchScene },
                     target = BuildTarget.Android,
                     locationPathName = output,
-                    options = profile == "production" ? BuildOptions.None : BuildOptions.Development,
+                    // The connection target is baked by OnProcessScene for each build.
+                    options = BuildOptions.CleanBuildCache |
+                        (profile == "production" ? BuildOptions.None : BuildOptions.Development),
                 });
                 result.result = report.summary.result.ToString();
                 result.errors = (int)report.summary.totalErrors;

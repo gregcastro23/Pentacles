@@ -25,9 +25,14 @@ public static class DevicePermissions
         {
             s_Requested = true;
             var missing = new List<string>();
-            foreach (var permission in new[] { Permission.Camera, Permission.CoarseLocation, Permission.FineLocation })
-                if (!Permission.HasUserAuthorizedPermission(permission))
-                    missing.Add(permission);
+            if (!Permission.HasUserAuthorizedPermission(Permission.Camera)) missing.Add(Permission.Camera);
+            // An existing approximate grant is sufficient. Android 12+ expects the
+            // coarse and fine requests together when asking for a first location fix.
+            if (!Permission.HasUserAuthorizedPermission(Permission.CoarseLocation))
+            {
+                missing.Add(Permission.CoarseLocation);
+                missing.Add(Permission.FineLocation);
+            }
 
             if (missing.Count == 0)
             {
