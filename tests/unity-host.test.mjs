@@ -89,6 +89,8 @@ test('Android camera pose, permissions and north alignment use supported paths',
     '<XRHMD>/centerEyeRotation', '<HandheldARInputDevice>/deviceRotation'])
     assert.ok(launch.includes(`"${binding}"`), `missing AR Foundation pose binding ${binding}`);
   // Android drops a second permission request made while one is open.
+  assert.match(read('unity/Assets/Plugins/Android/AndroidManifest.xml'),
+    /android:name="unityplayer\.SkipPermissionsDialog" android:value="true"/);
   assert.match(launch, /session\.SetActive\(false\)/);
   assert.match(launch, /yield return DevicePermissions\.Request\(\);\s+session\.SetActive\(true\);/);
   assert.match(read('unity/Assets/Scripts/GpsService.cs'), /yield return DevicePermissions\.Request\(\);/);

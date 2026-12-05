@@ -3,7 +3,7 @@
 // Renders the live star catalogue and the horizon-anchored Pentacle overlay,
 // colours zones/stars by their owning faction, and turns a tap into a star
 // attack. The Pentacle is fixed to the local horizon frame; stars & planets
-// drift through it as the sky turns (their alt/az is recomputed every frame).
+// drift through it as the sky turns. Camera translation is tracked every frame.
 //
 // Requires: the AR camera session aligned to true North (device compass) so
 // world +Z = North matches SkyMath. Attach to a GameObject; assign `origin`
@@ -73,6 +73,11 @@ public class SkyRenderer : MonoBehaviour
     readonly Dictionary<uint, StarVis> _stars = new();
     readonly Dictionary<Planet, StarVis> _planets = new();
     readonly Dictionary<byte, LineRenderer> _zones = new();
+    Transform _sky;
+    MaterialPropertyBlock _tint;
+    static readonly int ColorProperty = Shader.PropertyToID("_Color");
+    double _nextProjection;
+    double _lst;
     bool _gridBuilt;
 
     // Sun..Pluto sphere sizes — huge next to stars (0.08–0.45) on purpose.
@@ -82,7 +87,14 @@ public class SkyRenderer : MonoBehaviour
     public int InReachCount { get; private set; }
     Text _hud;
 
-    void Awake() { Instance = this; if (origin == null) origin = transform; }
+    void Awake()
+    {
+        Instance = this;
+        if (origin == null) origin = transform;
+        _sky = new GameObject("Horizon sky").transform;
+        _sky.SetParent(transform, false);
+        _tint = new MaterialPropertyBlock();
+    }
 
     void Start()
     {
@@ -102,11 +114,30 @@ public class SkyRenderer : MonoBehaviour
         rt.sizeDelta = new Vector2(620, 36);
     }
 
-    void Update()
+    void LateUpdate()
     {
+        // The entire sky translates with the tracked camera, keeping world north
+        // fixed when the device turns. Lines and celestial nodes share this frame.
+        _sky.SetPositionAndRotation(origin.position, Quaternion.identity);
         var conn = CelestialPentacleConn.Instance;
-        if (conn == null || !conn.IsConnected) return;
+        if (conn == null || !conn.IsSubscribed) return;
 
+        if (!_gridBuilt) { BuildPentacle(); _gridBuilt = true; }
+        // Earth turns about 0.0042 degrees per second. Reproject the catalogue
+        // on that cadence while taps and tracked-camera motion run every frame.
+        if (Time.unscaledTimeAsDouble >= _nextProjection)
+        {
+            RefreshLocation();
+            _lst = SkyMath.LstDeg(SkyMath.JulianDay(DateTime.UtcNow), longitude);
+            RefreshStars(conn, _lst);
+            RefreshPlanets(conn, _lst);
+            _nextProjection = Time.unscaledTimeAsDouble + 1;
+        }
+        HandleTap(conn, _lst);
+    }
+
+    void RefreshLocation()
+    {
         if (GpsService.TryLocation(out double glat, out double glon))
         {
             latitude = glat; longitude = glon;
@@ -116,14 +147,6 @@ public class SkyRenderer : MonoBehaviour
             latitude = Input.location.lastData.latitude;
             longitude = Input.location.lastData.longitude;
         }
-
-        double jd = SkyMath.JulianDay(DateTime.UtcNow);
-        double lst = SkyMath.LstDeg(jd, longitude);
-
-        if (!_gridBuilt) { BuildPentacle(); _gridBuilt = true; }
-        RefreshStars(conn, lst);
-        RefreshPlanets(conn, lst);
-        HandleTap(conn, lst);
     }
 
     // ── Planets ───────────────────────────────────────────────────────────
@@ -138,19 +161,19 @@ public class SkyRenderer : MonoBehaviour
         {
             if (!_planets.TryGetValue(e.Body, out var vis))
             {
-                var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                var go = CreateSkySphere();
+                go.transform.SetParent(_sky, false);
                 go.name = $"planet:{e.Body}";
                 go.transform.localScale = Vector3.one * PlanetSize[(int)e.Body] * planetScale;
                 vis = new StarVis { Tr = go.transform, Rend = go.GetComponent<Renderer>() };
                 if (celestialMaterial != null) vis.Rend.sharedMaterial = celestialMaterial;
-                if (vis.Rend != null) vis.Rend.material.color = FactionColor[(int)e.Body];
+                Tint(vis, e.Body, true);
                 _planets[e.Body] = vis;
             }
             SkyMath.EquatorialToHorizontal(e.Ra, e.Dec, latitude, lst, out double alt, out double az);
             bool up = alt > 0;
             if (vis.Tr.gameObject.activeSelf != up) vis.Tr.gameObject.SetActive(up);
-            if (up) vis.Tr.position = origin.position
-                + SkyMath.HorizontalToWorld(alt, az) * skyRadius;
+            if (up) vis.Tr.localPosition = SkyMath.HorizontalToWorld(alt, az) * skyRadius;
         }
     }
 
@@ -174,7 +197,7 @@ public class SkyRenderer : MonoBehaviour
             bool up = alt > 0;
             if (vis.Tr.gameObject.activeSelf != up) vis.Tr.gameObject.SetActive(up);
             if (!up) continue;
-            vis.Tr.position = origin.position + SkyMath.HorizontalToWorld(alt, az) * skyRadius;
+            vis.Tr.localPosition = SkyMath.HorizontalToWorld(alt, az) * skyRadius;
             // Risen past the engage altitude → full colour and strikeable; merely above
             // the horizon → dimmed (visible, but the server won't let you strike it yet).
             bool engageable = alt >= GpsService.MinEngageAltDeg;
@@ -193,15 +216,25 @@ public class SkyRenderer : MonoBehaviour
     {
         var go = starPrefab != null
             ? Instantiate(starPrefab)
-            : GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            : CreateSkySphere();
+        go.transform.SetParent(_sky, false);
         go.name = $"star:{s.Name}";
         float size = Mathf.Lerp(0.45f, 0.08f, Mathf.InverseLerp(-1.5f, 6f, s.Magnitude));
         go.transform.localScale = Vector3.one * size;
-        if (celestialMaterial != null) go.GetComponent<Renderer>().sharedMaterial = celestialMaterial;
-        return new StarVis { Tr = go.transform, Rend = go.GetComponent<Renderer>() };
+        var renderer = go.GetComponent<Renderer>();
+        if (renderer != null && celestialMaterial != null) renderer.sharedMaterial = celestialMaterial;
+        return new StarVis { Tr = go.transform, Rend = renderer };
     }
 
-    static void Tint(StarVis vis, Planet? heldBy, bool engageable)
+    static GameObject CreateSkySphere()
+    {
+        var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        // Picking compares sky directions and never uses physics.
+        Destroy(sphere.GetComponent<SphereCollider>());
+        return sphere;
+    }
+
+    void Tint(StarVis vis, Planet? heldBy, bool engageable)
     {
         if (vis.Rend == null) return;
         // Only touch the material when the state actually changed.
@@ -210,7 +243,11 @@ public class SkyRenderer : MonoBehaviour
         vis.TintEngageable = engageable;
         vis.TintValid = true;
         Color c = heldBy.HasValue ? FactionColor[(int)heldBy.Value] : Color.white;
-        vis.Rend.material.color = engageable ? c : c * 0.3f;
+        Color color = engageable ? c : c * 0.3f;
+        if (celestialMaterial == null) { vis.Rend.material.color = color; return; }
+        vis.Rend.GetPropertyBlock(_tint);
+        _tint.SetColor(ColorProperty, color);
+        vis.Rend.SetPropertyBlock(_tint);
     }
 
     // ── Pentacle overlay ──────────────────────────────────────────────────
@@ -220,9 +257,9 @@ public class SkyRenderer : MonoBehaviour
         for (byte z = 0; z < 11; z++)
         {
             var go = new GameObject($"zone:{z}");
-            go.transform.SetParent(origin, false);
+            go.transform.SetParent(_sky, false);
             var lr = go.AddComponent<LineRenderer>();
-            lr.useWorldSpace = true;
+            lr.useWorldSpace = false;
             lr.loop = true;
             lr.widthMultiplier = 0.06f;
             lr.material = zoneLineMaterial != null
@@ -232,7 +269,7 @@ public class SkyRenderer : MonoBehaviour
             var ring = PentacleGrid.ZoneOutlineWorld(z);
             lr.positionCount = ring.Count;
             for (int i = 0; i < ring.Count; i++)
-                lr.SetPosition(i, origin.position + ring[i] * skyRadius);
+                lr.SetPosition(i, ring[i] * skyRadius);
 
             _zones[z] = lr;
         }

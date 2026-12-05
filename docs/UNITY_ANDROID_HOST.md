@@ -21,7 +21,10 @@ All 26 existing handwritten scripts are moved, not copied, to `Assets/Scripts`.
 The chart calculator, GPS fallback, sky projection, onboarding, card/battle/duel
 panels, Oracle advisor and codex are reused. All refreshed generated C# remains
 in `Assets/Autogen`. No existing GUIDs or serialized references were found to
-migrate. New assets and scripts now have committed stable GUIDs. The metadata
+migrate. New assets and scripts now have committed stable GUIDs. The SDK 2.10 index base classes reject enum generic keys. After generation,
+`scripts/patch-unity-bindings.mjs` maps the three affected in-memory indexes
+to integer keys while preserving their enum-typed `Find` and `Filter` methods.
+The wire schema and the server indexes match #79. The metadata
 helper never replaces existing GUIDs; `gen:unity` adds metadata for new files and
 fails on orphan/duplicate metadata so removals can be reviewed deliberately.
 
@@ -106,6 +109,22 @@ Build directories and credentials are ignored. APKs use the development/debug
 keystore, including production-target validation builds; this is not Play Store
 signing or publication.
 
+## C# client rehearsal
+
+The PR's `csharp-client` job compiles the 251 generated C# files, chart
+calculator, and celestial math against the published 2.10.0 SDK. The rehearsal
+starts a loopback server with a fresh signing key, publishes the Rust module,
+and exercises registration, token resume and caller-private Oracle updates.
+The publishing identity supplies a synthetic reply. Two ordinary identities
+check both live updates and fresh subscription snapshots. This runs on .NET 8.
+
+To reproduce it with .NET 8, Rust's `wasm32-unknown-unknown` target, OpenSSL,
+Python 3 and SpacetimeDB standalone 2.10.0 installed, run:
+
+```bash
+SPACETIMEDB_STANDALONE=/path/to/spacetimedb-standalone bash scripts/check-unity-client.sh
+```
+
 ## Local and staging runtime checks
 
 Use a fresh local database, never a production deployment, for runtime validation:
@@ -180,8 +199,8 @@ same files as the workstation shell command.
 
 ## Validation record — December 4–5, 2026
 
-- `bun run gen:unity`: passed; local Rust/WASM module compiled and C# regeneration
-  matched #79 exactly. Codegen reported unavailable optional `wasm-opt` and C#
+- `bun run gen:unity`: passed; local Rust/WASM module compiled and the original C# regeneration
+  matched #79. Regeneration with the enum-index fix reproduces the committed client. Codegen reported unavailable optional `wasm-opt` and C#
   formatter; neither is a C# compilation result.
 - `bun run check:unity`: five source-integrity tests passed, including Android camera pose,
   shared permissions, north alignment, every
