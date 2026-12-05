@@ -126,27 +126,36 @@ public static class ChartCalculator
     /// (mirrors the server's weighted dignity vector; server re-validates).
     public static int[] TopFactions(NatalChart chart)
     {
-        var s = new double[10];
-        int ascSign = (chart.Ascendant / 1800) % 12;
-        s[SignRuler(ascSign)] += 3.0;
+        // Mirror the reducer's f32 scores and its stable planet-index tie break.
+        var s = new float[10];
+        if (chart.TimeKnown) s[SignRuler((chart.Ascendant / 1800) % 12)] += 3f;
         foreach (var pl in chart.Placements)
         {
-            s[(int)pl.Body] += 1.0 + pl.Dignity * 0.4;
-            if (pl.Body == Planet.Sun) s[SignRuler(pl.Sign)] += 2.0;
-            if (pl.Body == Planet.Moon) s[SignRuler(pl.Sign)] += 2.0;
+            s[(int)pl.Body] += 1f + pl.Dignity * 0.4f;
+            int minutes = pl.Sign * 1800 + pl.ArcMinutes;
+            if (chart.TimeKnown && (NearAngle(minutes, chart.Ascendant) || NearAngle(minutes, chart.Midheaven)))
+                s[(int)pl.Body] += 1.5f;
+            if (pl.Body == Planet.Sun) s[SignRuler(pl.Sign)] += 2f;
+            if (pl.Body == Planet.Moon) s[SignRuler(pl.Sign)] += 2f;
         }
 
         // Add reception & mutual reception boosts
         var receptionBoosts = CalculateReceptionBoosts(chart);
         for (int i = 0; i < 10; i++)
         {
-            s[i] += receptionBoosts[i];
+            s[i] += (float)receptionBoosts[i];
         }
 
         var order = new List<int>();
         for (int i = 0; i < 10; i++) order.Add(i);
-        order.Sort((a, b) => s[b].CompareTo(s[a]));
+        order.Sort((a, b) => s[a] == s[b] ? a.CompareTo(b) : s[b].CompareTo(s[a]));
         return new[] { order[0], order[1], order[2] };
+    }
+
+    static bool NearAngle(int minutes, int angle)
+    {
+        int distance = Math.Abs(minutes - angle);
+        return Math.Min(distance, FullWheel - distance) < 600;
     }
 
     // ── Planetary positions ───────────────────────────────────────────────

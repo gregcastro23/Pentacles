@@ -10,7 +10,9 @@
 // fraction of a degree for the Sun/planets — plenty for an AR territory game.
 
 using System;
+#if UNITY_5_3_OR_NEWER
 using UnityEngine;
+#endif
 
 public static class SkyMath
 {
@@ -67,7 +69,7 @@ public static class SkyMath
         double ha = Deg2Rad(Norm360(lstDeg - raDeg)); // hour angle
         double dec = Deg2Rad(decDeg), lat = Deg2Rad(latDeg);
         double sinAlt = Math.Sin(dec) * Math.Sin(lat) + Math.Cos(dec) * Math.Cos(lat) * Math.Cos(ha);
-        double alt = Math.Asin(Mathf.Clamp((float)sinAlt, -1f, 1f));
+        double alt = Math.Asin(Math.Max(-1.0, Math.Min(sinAlt, 1.0)));
         double y = -Math.Cos(dec) * Math.Cos(lat) * Math.Sin(ha);
         double x = Math.Sin(dec) - Math.Sin(lat) * sinAlt;
         double az = Math.Atan2(y, x);
@@ -75,6 +77,7 @@ public static class SkyMath
         azDeg = Norm360(Rad2Deg(az));
     }
 
+#if UNITY_5_3_OR_NEWER
     /// Horizontal (alt/az deg) → Unity world direction (+Z North, +X East, +Y up).
     public static Vector3 HorizontalToWorld(double altDeg, double azDeg)
     {
@@ -84,4 +87,5 @@ public static class SkyMath
         float z = (float)(Math.Cos(alt) * Math.Cos(az)); // North
         return new Vector3(x, y, z);
     }
+#endif
 }
