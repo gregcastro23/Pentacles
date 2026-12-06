@@ -10,10 +10,11 @@ claim immediately. Legacy pending rows have no known request time and require ow
 recovery after checking settlement. Claim nonces advance and are retained after
 settlement or cancellation; the owner must confirm the exact current nonce.
 
-TypeScript and public C# bindings were generated from the updated module using
-SpacetimeDB 2.10.0. `bun run gen:unity` reproduces C# generation. OraclePanel uses
-`MyOracleRequest` and `MyOracleReply`, not owner-only tables. The Unity connection's
-database is configurable in the Inspector and defaults to `pentacles`.
+The refresh generated TypeScript and public C# bindings with SpacetimeDB 2.10.0.
+On the Unity host branch, `bun run gen:unity` also applies the SDK enum-index
+fixes and preserves asset GUIDs. The Oracle panel reads `MyOracleRequest` and
+`MyOracleReply`. The launch scene selects loopback `pentacles-local`. A
+production player build selects Maincloud `asol`. [Android host guide](UNITY_ANDROID_HOST.md)
 
 141 Rust tests passed, one existing test was ignored, WebAssembly compiled, and
 the TypeScript and C# bindings generated.
@@ -74,8 +75,7 @@ four feeder health rows were healthy, and the owner query found zero stakes
 with positive `pending_essence`. Recheck pending claims immediately before
 publishing and reconcile any new ones with their settlement receipts.
 
-The remaining PR gate is an import and player build in the release AR
-Foundation project. This repository supplies the scripts and generated C#
-bindings. Its documented setup imports them into a host project. Use the
-production database name `asol` in the release Inspector configuration and
-coordinate the client reconnect when publishing the schema.
+The remaining PR gate is a successful Android player build from the in-repo
+[AR Foundation host](UNITY_ANDROID_HOST.md). The tagged build targets the local
+database. The [build tracker](UNITY_BUILD_TRACKER.md) records the latest attempt. The production build profile selects Maincloud `asol`. Coordinate
+the client reconnect with the release train when publishing the schema.

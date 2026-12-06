@@ -45,10 +45,10 @@ Strictly ordered — each unblocks the next. Full context in
 
 | # | Item | Status | Notes |
 | :-- | :-- | :-- | :-- |
-| 1.1 | **ASOL `claim_mint_esms` integration** | Verified | `mintSolanaDestination` in [`feeder/bridge-service.ts`](../feeder/bridge-service.ts) fails closed by design. Needs ASOL's account layout + claim-receipt PDA seeds, and a decision on who signs — most likely an ASOL-side relayer so the mint authority never leaves ASOL. Guessing the layout yields a bridge that fails *after* the source burn settles. |
+| 1.1 | **ASOL `claim_mint_esms` integration** | Re-check | The original item concerned the Solana destination of a bridge worker removed in the September migration. The current feeder supervises `solana-sync`. Confirm the intended settlement path with the release owner before carrying this item into a cutover. [Feeder supervisor](../feeder/all.ts) · [Migration](https://github.com/gregcastro23/Pentacles/commit/1e6ab561418c13d9a1ba2e97648c72bac800ae11) |
 | 1.2 | **ASOL devnet cluster domain** | Verified | Only `sha256("ASOL_MAINNET_V1")` is published. Devnet's tag is unset in [`src/web3/chains.js`](../src/web3/chains.js) rather than guessed — a wrong domain fails signature verification silently. Read `ProgramConfig.cluster_domain` on chain, or get it from the ASOL repo. |
-| 1.3 | ~~Publish the module schema~~ | Verified | **Done.** Prod `pentacles` runs exactly the module built from `main` at `3b01527`: the Keccak-256 of the wasm equals `st_module.program_hash` (checked 2026-10-14). The appended `BridgeChain` variants are live. |
-| 1.4 | **Regenerate the Unity bindings** | Verified | The TypeScript bindings are current (`bun run gen`, which now passes `--include-private` so the feeder can read private tables). `unity/Assets/Autogen` is not: generating C# from the current module adds 85 files, changes 42 and drops 15 (removed reducers and private tables), among them the private `OracleRequest` / `OracleReply` that `unity/OraclePanel.cs` reads. A player can't read those tables, so move `OraclePanel` to the `my_oracle_request` / `my_oracle_reply` views in the same change and build it in Unity. There was no Unity editor on the dev Mac at this sweep. |
+| 1.3 | ~~Publish the module schema~~ | Verified | **Done at the October sweep.** The database `pentacles` ran the module built from `main` at `3b01527`: the Keccak-256 of the wasm equals `st_module.program_hash` (checked 2026-10-14). That deployment included the appended `BridgeChain` variants. |
+| 1.4 | **Build the Android player** | Recorded | #79 refreshed the public C# bindings and moved the Oracle to the caller-private views. On #82 the C# rehearsal passed, including two identities receiving their own replies. The tagged player job stopped at Unity activation. The [build tracker](UNITY_BUILD_TRACKER.md) records the candidate, retry and device checks. |
 | 1.5 | **Redeploy `pentacles_solana` to devnet** | Verified | The instruction set changed (ESMS issuance removed, `unstake_star_usdc` added), so the running deployment is stale. Its 18-decimal mints are retired in place. |
 | 1.6 | **Move upgrade authority to Squads v4** | Recorded | Still the plain devnet keypair `AhNRjjyhJ4dR6ZSvWyJNSpbJFbFnxhkRdUNMY31fJ3S5`. Must be a Squads vault before any mainnet deploy. |
 | 1.7 | **Provision Cloud KMS** | Verified | Set `AWS_KMS_KEY_ID` or `GCP_KMS_KEY_NAME` plus `SOLANA_SERVICE_PUBLIC_KEY`. The signer refuses an in-memory keypair on mainnet regardless of `NODE_ENV`, so this is a hard gate, not advice. |
@@ -61,17 +61,17 @@ Strictly ordered — each unblocks the next. Full context in
 | **Restore the verifiable build** | Verified | A `proc_macro2` conflict forces `anchor build --no-idl`, so no IDL ships and `solana-verify` / explorer verification is degraded. |
 | **Star activation Merkle tree** | Verified | `activate_star` verifies a proof, but nothing builds the tree yet. Needs a generator over the 8,870 `star_node` rows using `@openzeppelin/merkle-tree` with `uint32` leaves. The leaf hash is already pinned across Rust and JS, so the two cannot drift. |
 | **starUSDC LST mint** | Verified | Not deployed. `VITE_SOLANA_STARUSDC_MINT` is blank and the UI disables receipt transfers with an explicit message rather than simulating them. The transfer hook and `ExtraAccountMetaList` instruction exist and are unused. |
-| **Solana relayer endpoint** | Verified | `VITE_SOLANA_RELAYER_URL` is blank, so Solana ESMS spending is off. Needs an `/api/solana/redeem` that submits ASOL `redeem_for_esms` — the Solana analogue of the existing EVM `redeemFor` path in [`settlement/esms-redeemer.js`](../settlement/esms-redeemer.js). Until it exists, a Jing cast spends only the game-side `jing_pool`: the agent page's on-chain burn call was removed because nothing defined it. |
+| **Solana relayer endpoint** | Re-check | The environment example leaves `VITE_SOLANA_RELAYER_URL` blank. The older proposal referenced an EVM redeemer removed in the September migration. Confirm the current Solana redemption path and deployment separately. [Environment example](../.env.example) |
 
 ---
 
-## 2. Base Sepolia / EVM
+## 2. Base Sepolia / EVM history
 
-| Item | Status | Notes |
-| :-- | :-- | :-- |
-| **`MINTER_ROLE` on EsmsToken** | Recorded | [`TESTNET_DEPLOYMENT.md`](TESTNET_DEPLOYMENT.md) records this as a known blocker: the Railway signer holds no `MINTER_ROLE`, so Solana→EVM destination minting and a full live bridge test stay disabled. [`scripts/grant-minter-role.mjs`](../scripts/grant-minter-role.mjs) exists to grant it. **Verify the role on chain — never infer it from the address having gas.** |
-| **Gas for the settlement wallet** | Recorded | ~0.01–0.05 Base Sepolia ETH to `0x553C2a3f193d5E7F41cF50cEB32069dbc6951931`. |
-| **Base mainnet contracts** | — | `EvmBaseMainnet` exists in the chain enum but nothing is deployed there. ESMS, Constellation AMM and Deed are Base Sepolia only. |
+The July testnet record lists the Sepolia contracts and the missing
+`MINTER_ROLE` on the test signer. The September Solana migration removed the
+cross-chain worker, EVM redeemer and role-grant script referenced by the old
+checklist. Refer to the dated record for the original roles and funding
+assumptions. [Testnet record](TESTNET_DEPLOYMENT.md) · [Migration](https://github.com/gregcastro23/Pentacles/commit/1e6ab561418c13d9a1ba2e97648c72bac800ae11)
 
 ---
 

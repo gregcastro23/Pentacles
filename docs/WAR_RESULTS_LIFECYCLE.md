@@ -196,6 +196,9 @@ timeout and a 30 s answer cache, so traffic cannot starve the archiver.
   before and after, the capture, and the ESMS paid. A void table, a practice
   table or a row it cannot read is labelled as such; nothing is made up.
 
-## Not done here
+## Unity client follow-up
 
-- **Unity bindings.** `unity/Assets/Autogen` was not regenerated.
+The war-results change shipped before the Unity binding refresh. The refreshed
+client includes `MeleeResult`, `MeleeCareer`, `FactionWarStanding` and
+`WarEpoch` in `unity/Assets/Autogen/Tables/`. The [Unity build tracker](UNITY_BUILD_TRACKER.md)
+records the C# rehearsal and the remaining Android player gate.

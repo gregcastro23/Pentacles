@@ -1,0 +1,23 @@
+{
+  "dependencies": {
+    "com.clockworklabs.spacetimedbsdk": "https://github.com/clockworklabs/com.clockworklabs.spacetimedbsdk.git#33ac3e97b9d1461414a8918a5fceb32c1f56c428",
+    "com.unity.inputsystem": "1.17.0",
+    "com.unity.modules.androidjni": "1.0.0",
+    "com.unity.modules.animation": "1.0.0",
+    "com.unity.modules.audio": "1.0.0",
+    "com.unity.modules.imageconversion": "1.0.0",
+    "com.unity.modules.imgui": "1.0.0",
+    "com.unity.modules.jsonserialize": "1.0.0",
+    "com.unity.modules.physics": "1.0.0",
+    "com.unity.modules.physics2d": "1.0.0",
+    "com.unity.modules.ui": "1.0.0",
+    "com.unity.modules.uielements": "1.0.0",
+    "com.unity.modules.unitywebrequest": "1.0.0",
+    "com.unity.modules.xr": "1.0.0",
+    "com.unity.ugui": "2.0.0",
+    "com.unity.xr.arcore": "6.3.5",
+    "com.unity.xr.arfoundation": "6.3.5",
+    "com.unity.xr.core-utils": "2.5.1",
+    "com.unity.xr.management": "4.5.4"
+  }
+}
