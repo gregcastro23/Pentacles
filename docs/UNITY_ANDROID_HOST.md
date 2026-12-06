@@ -26,6 +26,30 @@ The wire schema and the server indexes match #79. The metadata
 helper never replaces existing GUIDs; `gen:unity` adds metadata for new files and
 fails on orphan/duplicate metadata so removals can be reviewed deliberately.
 
+## Reproduce the binding check
+
+Start from a clean checkout with SpacetimeDB CLI 2.10.0, Bun, Node.js and
+stable Rust with the `wasm32-unknown-unknown` target. Run from the repository
+root. Both commands regenerate files in place.
+
+```bash
+bun run gen
+bun run gen:unity
+git status --short --untracked-files=all -- src/module_bindings unity/Assets/Autogen unity/Assets/Autogen.meta
+```
+
+A synchronized checkout prints no paths in the last step. The Web client
+includes private definitions. Unity uses the public schema. The C# generator
+builds the locked Rust module first, then runs the CLI without optional
+formatters on its search path. CLI 2.10.0 can print `Could not format generated
+files` when it skips `dotnet format`. Check for successful generation and
+metadata validation before reviewing the diff.
+
+[SpacetimeDB Codegen](../.github/workflows/spacetimedb-codegen.yml) checks
+relevant pull requests, pushes to main and manual runs. A mismatch fails the
+job and lists changed, removed and newly generated paths. Review the files
+and their Unity metadata together before committing.
+
 ## Host and dependency choices
 
 | Item | Pin / setting |

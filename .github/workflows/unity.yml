@@ -12,6 +12,7 @@ on:
       - 'tests/unity-client/**'
       - 'server/**'
       - 'package.json'
+      - 'scripts/install-spacetime-ci.sh'
       - '.github/workflows/unity.yml'
   workflow_dispatch:
     inputs:
@@ -48,17 +49,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: server
-      - name: Install pinned SpacetimeDB standalone server
-        run: |
-          cd "$RUNNER_TEMP"
-          curl --fail --silent --show-error --location --retry 3 --output spacetime.tgz \
-            https://github.com/clockworklabs/SpacetimeDB/releases/download/v2.10.0/spacetime-x86_64-unknown-linux-gnu.tar.gz
-          echo '2188099ab1dde4a9a0ca88334fb10440eb9509bdcae93b4ef1147c7a66c8e702  spacetime.tgz' | sha256sum --check
-          mkdir spacetime-server
-          tar -xzf spacetime.tgz -C spacetime-server
-          binary="$(find "$RUNNER_TEMP/spacetime-server" -name spacetimedb-standalone -type f)"
-          test -x "$binary"
-          echo "SPACETIMEDB_STANDALONE=$binary" >> "$GITHUB_ENV"
+      - name: Install SpacetimeDB CLI and standalone server 2.10.0
+        run: bash scripts/install-spacetime-ci.sh
       - name: Compile and exercise the C# client against the local module
         run: bash scripts/check-unity-client.sh
 

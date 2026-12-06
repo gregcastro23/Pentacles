@@ -2,46 +2,70 @@ name: SpacetimeDB Codegen
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'server/**'
+      - 'rust-toolchain.toml'
+      - 'src/module_bindings/**'
+      - 'unity/Assets/Autogen/**'
+      - 'unity/Assets/Autogen.meta'
+      - 'package.json'
+      - 'scripts/install-spacetime-ci.sh'
+      - 'scripts/patch-bindings.mjs'
+      - 'scripts/generate-unity-bindings.mjs'
+      - 'scripts/patch-unity-bindings.mjs'
+      - 'scripts/unity-assets.mjs'
+      - '.github/workflows/spacetimedb-codegen.yml'
+
+permissions:
+  contents: read
 
 jobs:
   codegen:
-    name: Generate SpacetimeDB TypeScript Bindings
-    runs-on: ubuntu-latest
+    name: Check TypeScript and Unity bindings
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - uses: Swatinem/rust-cache@v2
         with:
-          bun-version: latest
+          workspaces: server
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.13'
 
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Install SpacetimeDB CLI
+      - name: Install SpacetimeDB CLI and standalone server 2.10.0
+        run: bash scripts/install-spacetime-ci.sh
+      - name: Regenerate both clients from the local module
         run: |
-          curl -sSf https://install.spacetimedb.com | sh -s -- -y
-          echo "$HOME/.local/bin" >> $GITHUB_PATH
-          echo "$HOME/.local/share/spacetime/bin" >> $GITHUB_PATH
-
-      - name: Generate client bindings
-        run: |
-          export PATH="$HOME/.local/bin:$HOME/.local/share/spacetime/bin:$PATH"
-          which spacetime
           spacetime --version
           bun run gen
+          bun run gen:unity
 
-      - name: Check for changes
-        run: git status
+      - name: Detect changed, removed and new bindings
+        run: |
+          changes="$(git status --porcelain=v1 --untracked-files=all -- src/module_bindings unity/Assets/Autogen unity/Assets/Autogen.meta)"
+          if [[ -n "$changes" ]]; then
+            printf '%s\n' "$changes"
+            echo "::error::Run bun run gen and bun run gen:unity with SpacetimeDB CLI 2.10.0. Review and commit all binding changes, including new files and Unity metadata."
+            exit 1
+          fi
 
-      - name: Upload generated bindings artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
+        if: failure()
         with:
-          name: spacetimedb-module-bindings
-          path: src/module_bindings/
+          name: regenerated-client-bindings
+          path: |
+            src/module_bindings/
+            unity/Assets/Autogen/
+            unity/Assets/Autogen.meta
