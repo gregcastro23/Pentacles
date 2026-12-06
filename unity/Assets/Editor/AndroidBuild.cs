@@ -45,6 +45,7 @@ namespace Pentacles.Editor
                 result = "Failed",
                 artifactPath = output,
             };
+            var insecureHttp = PlayerSettings.insecureHttpOption;
             try
             {
                 if (Application.unityVersion != EditorVersion)
@@ -77,6 +78,9 @@ namespace Pentacles.Editor
             }
             finally
             {
+                // Staging and production disallow plain HTTP for their own build only. Restore
+                // the committed setting so the Editor does not save the change on exit.
+                PlayerSettings.insecureHttpOption = insecureHttp;
                 result.completedUtc = DateTime.UtcNow.ToString("O");
                 File.WriteAllText(Path.Combine(Path.GetDirectoryName(output), "build-result.json"),
                     JsonUtility.ToJson(result, true) + "\n");
