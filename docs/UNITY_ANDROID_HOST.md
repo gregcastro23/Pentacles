@@ -46,7 +46,7 @@ files` when it skips `dotnet format`. Check for successful generation and
 metadata validation before reviewing the diff.
 
 [SpacetimeDB Codegen](../.github/workflows/spacetimedb-codegen.yml) checks
-relevant pull requests, pushes to main and manual runs. A mismatch fails the
+every pull request, pushes to main and manual runs. A mismatch fails the
 job and lists changed, removed and newly generated paths. Review the files
 and their Unity metadata together before committing.
 

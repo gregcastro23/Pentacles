@@ -13,8 +13,9 @@ execFileSync('cargo', [
 
 // CLI 2.10 runs dotnet format when available. Only isolate the generator's
 // tool search after compilation so SDK installations cannot change the output.
+// Not PATH='': an empty entry searches the working directory, so ./dotnet would run.
 execFileSync(cli, [
   'generate', '--lang', 'csharp', '--no-config', '-y',
   '--bin-path', join(targetDir, target, 'release', 'pentacles_server.wasm'),
   '--out-dir', 'unity/Assets/Autogen',
-], { stdio: 'inherit', env: { ...process.env, PATH: '' } });
+], { stdio: 'inherit', env: { ...process.env, PATH: '/nonexistent-spacetime-codegen-path' } });
