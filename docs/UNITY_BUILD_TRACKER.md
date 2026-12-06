@@ -1,13 +1,15 @@
 # Unity Android build tracker
 
-**December 5, 2026 · Blocked at Unity activation.** The C# rehearsal passed. The hosted player job stopped before the Editor started and produced no APK. Keep [PR #79](https://github.com/gregcastro23/Pentacles/pull/79) draft until an actual Android player build succeeds. The Unity host is in dependent [PR #82](https://github.com/gregcastro23/Pentacles/pull/82).
+**December 6, 2026 · Android player build succeeded locally. Device validation is pending.** The pinned Editor built the APK on a local Mac from a clean commit, and its tree stayed clean afterwards. The hosted job still needs the Unity activation secrets. The player-build condition for leaving draft on [PR #79](https://github.com/gregcastro23/Pentacles/pull/79) is met, and the repository owner decides when it does. The Unity host is in dependent [PR #82](https://github.com/gregcastro23/Pentacles/pull/82).
 
-| Last attempted player build | Value |
+| Latest successful player build | Value |
 | --- | --- |
-| Source commit | [`b026f1de0ddebd888a0d25d9a8a8f6d4a247b6d3`](https://github.com/gregcastro23/Pentacles/commit/b026f1de0ddebd888a0d25d9a8a8f6d4a247b6d3) |
-| Tag | `unity-android-check-b026f1d` |
+| Source commit | [`5c5c58e67741bf0f52521d275e4b50735577cb24`](https://github.com/gregcastro23/Pentacles/commit/5c5c58e67741bf0f52521d275e4b50735577cb24) |
 | Editor and target | Unity `6000.3.30f1` (`2fdaaa454674`), Android ARM64 IL2CPP, APK |
-| Runtime target | `local` · `ws://127.0.0.1:3000` · `pentacles-local` |
+| Runner and command | Local Mac · `bun run build:unity:android local` |
+| Runtime target | `local` · `ws://127.0.0.1:3000` · `pentacles-local` (checked in the packaged scene) |
+| Result | `Succeeded` · 0 errors · 10 warnings, including three duplicate manifest permissions · 100 s |
+| APK | `unity/Builds/android-local/Pentacles.apk` on the build machine only. No CI artifact. · 62,834,202 bytes · SHA-256 `b785666b5285d69b5986158ac271737c8ba12756f0fcea7c84a8c06c06062de6` |
 
 ## Build attempts
 
@@ -17,6 +19,9 @@ Append a row for each player attempt and update the candidate table above. A ret
 | --- | --- | --- | --- | --- |
 | 2026-12-05 | `b026f1d` | Local Mac | `NotStarted` (exit 3). The pinned Editor was unavailable. | Local record in `unity/Builds/android-local/build-result.json` |
 | 2026-12-05 | `b026f1d` | GitHub-hosted, attempt 1 | Failed at `Check Unity activation is configured`. No artifact uploaded. | [Tagged run, attempt 1](https://github.com/gregcastro23/Pentacles/actions/runs/47537825684/attempts/1) · [Player job](https://github.com/gregcastro23/Pentacles/actions/runs/47537825684/job/145729542381) |
+| 2026-12-06 | `6e27384` | Local Mac | `Succeeded` (0 errors, 225 s). This was the project's first import, which created the settings and package lock committed later in `a5e4662`. Superseded. | SHA-256 `35746ea7be691b6cab39bca1858c611907250af53f6c6ee1f69015a185abc040` |
+| 2026-12-06 | `5c5c58e` | Local Mac, `local` | `Succeeded` (0 errors, 100 s). The tree was clean before and after the build. | `unity/Builds/android-local/Pentacles.apk` · SHA-256 `b785666b5285d69b5986158ac271737c8ba12756f0fcea7c84a8c06c06062de6` |
+| 2026-12-06 | `5c5c58e` | Local Mac, `production` | `Succeeded` (0 errors, 109 s). Build only: it targets Maincloud `asol` and was not launched. `ProjectSettings.asset` stayed unchanged. | `unity/Builds/android-production/Pentacles.apk` · SHA-256 `c434d9278fafb8366fbbbc22e47f42859ec17e0483d63dc358acbcc14b001f4b` |
 
 ## Verified on this candidate
 
@@ -28,18 +33,18 @@ Append a row for each player attempt and update the candidate table above. A ret
 
 ## Open work
 
-1. **Repository owner — activate the hosted Editor.** Configure the Unity Actions secrets for the account's license, then select **Re-run failed jobs** on the tagged run. [Activation instructions](UNITY_ANDROID_HOST.md#ci-route) · [Run to retry](https://github.com/gregcastro23/Pentacles/actions/runs/47537825684)
-2. **Build maintainer — record the first APK.** When the player job succeeds, append its result above with the full source SHA, actual Editor version, target and profile, run/attempt URL, APK artifact link or path, and SHA-256. Verify the ARM64 library and the matching `Succeeded` entry in `build-result.json`. Retain the build log and commit the Editor-resolved `unity/Packages/packages-lock.json`.
-3. **Device tester — validate that APK.** Install it on an ARCore-capable Android device against local or staging. Append the device model, Android version, APK SHA-256, date, and pass/fail observations below. Record any failure with a reproducible step or log excerpt. [Device setup and commands](UNITY_ANDROID_HOST.md#local-and-staging-runtime-checks)
+1. **Repository owner — activate the hosted Editor (for CI-built APKs).** Local builds work. Configure the Unity Actions secrets for the account's license, then select **Re-run failed jobs** on the tagged run. [Activation instructions](UNITY_ANDROID_HOST.md#ci-route) · [Run to retry](https://github.com/gregcastro23/Pentacles/actions/runs/47537825684)
+2. **Build maintainer — done locally.** The first APK is recorded above. The ARM64 IL2CPP library and the `Succeeded` build records were verified. The Editor-resolved `unity/Packages/packages-lock.json` and project settings were committed in `a5e4662`. When the hosted job runs, append its run URL and artifact the same way.
+3. **Device tester — validate the `5c5c58e` local APK.** Install it on an ARCore-capable Android device against local or staging. Append the device model, Android version, APK SHA-256, date, and pass/fail observations below. Record any failure with a reproducible step or log excerpt. [Device setup and commands](UNITY_ANDROID_HOST.md#local-and-staging-runtime-checks)
 
 ## Device validation
 
 | Check | Status | Observation to record |
 | --- | --- | --- |
-| Onboarding and resume | Pending APK | Create a player, restart, and confirm the same player returns. |
-| Camera and GPS permissions | Pending APK | Check grant and denial paths and the location fallback. |
-| AR sky | Pending APK | Check camera background, north alignment, star and zone positions while turning and walking, tracking recovery, and star selection. |
-| Private Oracle | Pending APK | Ask and receive a local or staging reply, then confirm that a second identity cannot see the exchange. |
+| Onboarding and resume | Pending device | Create a player, restart, and confirm the same player returns. |
+| Camera and GPS permissions | Pending device | Check grant and denial paths and the location fallback. |
+| AR sky | Pending device | Check camera background, north alignment, star and zone positions while turning and walking, tracking recovery, and star selection. |
+| Private Oracle | Pending device | Ask and receive a local or staging reply, then confirm that a second identity cannot see the exchange. |
 
 ## Future platforms
 
