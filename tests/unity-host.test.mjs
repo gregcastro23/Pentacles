@@ -11,7 +11,10 @@ const walk = directory => readdirSync(directory, { withFileTypes: true }).flatMa
   const path = resolve(directory, entry.name);
   return entry.isDirectory() ? walk(path) : [path];
 });
-const assets = walk(resolve(root, 'unity/Assets'));
+// Only files git would commit: builds regenerate git-ignored per-user XR Simulation preferences.
+const committable = new Set(execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', 'unity/Assets'],
+  { cwd: root }).toString().split('\0').filter(Boolean).map(path => resolve(root, path)));
+const assets = walk(resolve(root, 'unity/Assets')).filter(path => committable.has(path));
 const scripts = assets.filter(path => path.endsWith('.cs'));
 const handwritten = scripts.filter(path => !path.includes('/Autogen/'));
 const guidOf = path => read(`${path}.meta`).match(/^guid: (\w+)$/m)[1];
@@ -25,9 +28,11 @@ test('every asset has unique metadata and no handwritten script remains outside 
 test('all serialized scene, material, XR and build references resolve to the pinned assets', () => {
   const byGuid = new Map(assets.filter(path => path.endsWith('.meta')).map(path =>
     [readFileSync(path, 'utf8').match(/^guid: (\w+)$/m)[1], path.slice(0, -5)]));
-  // Script GUIDs verified from official XR Management 4.5.4 / ARCore 6.3.5 tarballs.
+  // Script GUIDs verified from official XR Management 4.5.4 / ARCore 6.3.5 / AR Foundation 6.3.5 packages.
   const packageScripts = new Set(['d2dc886499c26824283350fa532d087d', 'd236b7d11115f2143951f1e14045df39',
-    'f4c3631f5e58749a59194e0cf6baf6d5', '06042c85f885b4d1886f3ca5a1074eca', '9dae4501572e1418791be3e3bf1f7faa']);
+    'f4c3631f5e58749a59194e0cf6baf6d5', '06042c85f885b4d1886f3ca5a1074eca', '9dae4501572e1418791be3e3bf1f7faa',
+    '4b7b5809501b54a4192277236edcaf88', // ARCore Runtime/ARCoreRuntimeSettings.cs
+    'e2b12afd4d27418a9cfb2823fe2b9ff3']); // AR Foundation Runtime/Simulation/XRSimulationRuntimeSettings.cs
   const serialized = [...assets.filter(path => ['.unity', '.mat', '.asset'].includes(extname(path))),
     resolve(root, 'unity/ProjectSettings/EditorBuildSettings.asset')];
   for (const path of serialized) {
@@ -99,4 +104,18 @@ test('Android camera pose, permissions and north alignment use supported paths',
   for (const path of handwritten)
     assert.doesNotMatch(readFileSync(path, 'utf8'), /Input\.compass\./, `${path} reads the legacy compass`);
   assert.match(read('unity/Assets/Scripts/NorthAlignment.cs'), /GetDevice<AndroidRotationVector>\(\)/);
+});
+
+test('committed Unity settings hold no keys, account IDs or package trust overrides', () => {
+  const arcore = read('unity/Assets/XR/Resources/ARCoreRuntimeSettings.asset');
+  assert.match(arcore, /^  m_EnableCloudAnchors: 0$/m);
+  assert.match(arcore, /^  m_ApiKey: ?$/m, 'ARCore API keys must not be committed to this public repository');
+  const player = read('unity/ProjectSettings/ProjectSettings.asset');
+  for (const key of ['cloudProjectId', 'projectName', 'organizationId'])
+    assert.match(player, new RegExp(`^  ${key}: ?$`, 'm'), `${key} must stay empty`);
+  // Local builds allow plain ws:// to loopback; AndroidBuild restores this after staging and production builds.
+  assert.match(player, /^  insecureHttpOption: 1$/m);
+  // Unity's default trust policy (m_PolicyLevel 0, m_TrustDisabled 0), as the Editor obfuscates it.
+  assert.equal(read('unity/ProjectSettings/PackageManager.policy').trim(),
+    'R1JEXQNfDxhSVGNcRhJfDlYORFBpXG42VgkLVhh6VEJRWwwUUjkLPWNCQEpAJV8SWVYIBAcLEVYzXFsDVgUIA1FRVFBVBVIHU1ZUClAEUlRcBlMDBVJSVQk=');
 });

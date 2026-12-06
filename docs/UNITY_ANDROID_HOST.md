@@ -70,9 +70,10 @@ and [AR Foundation setup](https://docs.unity3d.com/Packages/com.unity.xr.arfound
 describe the host versions. The [SpacetimeDB Unity SDK](https://github.com/clockworklabs/com.clockworklabs.spacetimedbsdk/tree/v2.10.0)
 includes the BSATN runtime and source generator; no hand-copied SDK DLLs or NuGet
 importer are needed. The manifest lists modules used by the UI, runtime-created
-spheres, permissions and serialization. Unity's first successful import must
-generate and validate `Packages/packages-lock.json`; it has not been fabricated
-without an Editor resolution.
+spheres, permissions and serialization. `Packages/packages-lock.json` and the
+full set of `ProjectSettings` files come from the first 6000.3.30f1 import, and
+every locked package matches its manifest pin. Per-user XR Simulation
+preferences and the Android CMake staging folder `.utmp` stay untracked.
 
 `Launch.unity` references `PentaclesLaunch` and a real unlit sky material/shader.
 It composes the existing programmatic UI and connects onboarding to the hidden
