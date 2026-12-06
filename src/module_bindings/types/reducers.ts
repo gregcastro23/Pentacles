@@ -51,6 +51,8 @@ import EscrowPentaclesForConversionReducer from "../escrow_pentacles_for_convers
 import JoinMeleeQueueReducer from "../join_melee_queue_reducer";
 import LeaveMeleeQueueReducer from "../leave_melee_queue_reducer";
 import LockAnomalyReducer from "../lock_anomaly_reducer";
+import OnClientConnectedReducer from "../on_client_connected_reducer";
+import OnClientDisconnectedReducer from "../on_client_disconnected_reducer";
 import OpenIdentityLinkReducer from "../open_identity_link_reducer";
 import OpenMeleeRoundReducer from "../open_melee_round_reducer";
 import PlayMeleeCardReducer from "../play_melee_card_reducer";
@@ -131,6 +133,8 @@ export type EscrowPentaclesForConversionParams = __Infer<typeof EscrowPentaclesF
 export type JoinMeleeQueueParams = __Infer<typeof JoinMeleeQueueReducer>;
 export type LeaveMeleeQueueParams = __Infer<typeof LeaveMeleeQueueReducer>;
 export type LockAnomalyParams = __Infer<typeof LockAnomalyReducer>;
+export type OnClientConnectedParams = __Infer<typeof OnClientConnectedReducer>;
+export type OnClientDisconnectedParams = __Infer<typeof OnClientDisconnectedReducer>;
 export type OpenIdentityLinkParams = __Infer<typeof OpenIdentityLinkReducer>;
 export type OpenMeleeRoundParams = __Infer<typeof OpenMeleeRoundReducer>;
 export type PlayMeleeCardParams = __Infer<typeof PlayMeleeCardReducer>;

@@ -15,7 +15,7 @@ namespace SpacetimeDB.Types
     {
         public sealed class DeckSlotHandle : RemoteTableHandle<EventContext, DeckSlot>
         {
-            protected override string RemoteTableName => "deck_slot";
+            public override string RemoteTableName => "deck_slot";
 
             public sealed class CardIdIndex : BTreeIndexBase<ulong>
             {
@@ -26,9 +26,10 @@ namespace SpacetimeDB.Types
 
             public readonly CardIdIndex CardId;
 
-            public sealed class LoadoutIndex : BTreeIndexBase<Loadout>
+            public sealed class LoadoutIndex : BTreeIndexBase<int>
             {
-                protected override Loadout GetKey(DeckSlot row) => row.Loadout;
+                protected override int GetKey(DeckSlot row) => (int)row.Loadout;
+                public IEnumerable<DeckSlot> Filter(Loadout value) => base.Filter((int)value);
 
                 public LoadoutIndex(DeckSlotHandle table) : base(table) { }
             }

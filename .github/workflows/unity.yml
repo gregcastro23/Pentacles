@@ -1,0 +1,141 @@
+name: Unity Android
+
+on:
+  # A maintainer can select a reviewed commit before this workflow is on main.
+  push:
+    tags: ['unity-android-check-*']
+  pull_request:
+    paths:
+      - 'unity/**'
+      - 'scripts/*unity*'
+      - 'tests/unity-host.test.mjs'
+      - 'tests/unity-client/**'
+      - 'server/**'
+      - 'package.json'
+      - 'scripts/install-spacetime-ci.sh'
+      - '.github/workflows/unity.yml'
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        description: APK connection target (production is build-only, never deployed)
+        default: local
+        options: [local, staging, production]
+
+permissions:
+  contents: read
+
+jobs:
+  source-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/unity-assets.mjs && node --test tests/unity-host.test.mjs
+
+  csharp-client:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+      - name: Install SpacetimeDB CLI and standalone server 2.10.0
+        run: bash scripts/install-spacetime-ci.sh
+      - name: Compile and exercise the C# client against the local module
+        run: bash scripts/check-unity-client.sh
+
+  player:
+    if: github.event_name == 'workflow_dispatch'
+    needs: [source-checks, csharp-client]
+    # Register a licensed runner only when ready. PRs never execute on it.
+    runs-on: [self-hosted, unity-android]
+    timeout-minutes: 45
+    env:
+      UNITY_EDITOR: ${{ vars.UNITY_EDITOR }}
+      PENTACLES_SERVER_URI: ${{ vars.PENTACLES_STAGING_URI }}
+      PENTACLES_DATABASE: ${{ vars.PENTACLES_STAGING_DATABASE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build ARM64 APK
+        env:
+          BUILD_ENVIRONMENT: ${{ inputs.environment }}
+        run: bash scripts/build-unity-android.sh "$BUILD_ENVIRONMENT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unity-android-${{ github.sha }}
+          path: unity/Builds/android-*/
+          if-no-files-found: warn
+
+  hosted-player:
+    if: github.event_name == 'push'
+    needs: [source-checks, csharp-client]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check Unity activation is configured
+        env:
+          CONFIGURED: ${{ secrets.UNITY_EMAIL != '' && secrets.UNITY_PASSWORD != '' && (secrets.UNITY_LICENSE != '' || secrets.UNITY_SERIAL != '') }}
+        run: |
+          if [[ "$CONFIGURED" != 'true' ]]; then
+            echo '::error::Configure the Unity activation secrets listed in docs/UNITY_ANDROID_HOST.md, then rerun this job.'
+            exit 1
+          fi
+      - name: Free runner space for the Android Editor image
+        run: |
+          # The container supplies its own SDK, NDK and OpenJDK.
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h "$GITHUB_WORKSPACE"
+          echo "BUILD_OWNER=$(id -u):$(id -g)" >> "$GITHUB_ENV"
+      - name: Build local-target ARM64 APK
+        uses: game-ci/unity-builder@d58755728721f9161882dc79ea5818bb2f3ad64e # v4.7.0
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          projectPath: unity
+          targetPlatform: Android
+          # unityci/editor:ubuntu-6000.3.30f1-android-4, linux/amd64
+          customImage: unityci/editor@sha256:cc32d679fd23a12be2b280afa01a1ace8bd23d498e3f2400cd4b7d5bbfd5ee12
+          buildMethod: Pentacles.Editor.AndroidBuild.Build
+          chownFilesTo: ${{ env.BUILD_OWNER }}
+          buildsPath: unity/Builds/hosted
+          buildName: Pentacles
+          versioning: None
+          customParameters: -pentaclesEnvironment local -pentaclesCommit ${{ github.sha }}
+      - name: Verify APK and build record
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+        run: |
+          cd unity/Builds/hosted/Android
+          test -s Pentacles.apk
+          unzip -tq Pentacles.apk
+          unzip -Z1 Pentacles.apk | grep -Fx 'lib/arm64-v8a/libil2cpp.so'
+          jq -e --arg sha "$SOURCE_COMMIT" '.result == "Succeeded" and .commit == $sha and .environment == "local" and .target == "Android" and .unityVersion == "6000.3.30f1"' build-result.json
+          sha256sum Pentacles.apk > Pentacles.apk.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pentacles-android-${{ github.sha }}
+          path: |
+            unity/Builds/hosted/Android/
+            unity/Packages/packages-lock.json
+          if-no-files-found: warn

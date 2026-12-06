@@ -23,11 +23,11 @@ private tables public, reintroduce EVM runtime behavior, or restore a legacy
 table definition unless the reviewed compatibility matrix explicitly requires
 it.
 
-This runbook uses the production module name currently configured by the frontend:
-
-```text
-cookingwithcastrollc
-```
+Set `SPACETIMEDB_SERVER` and `SPACETIMEDB_DB` to the server and database
+named in the approved release. The July testnet record used
+`cookingwithcastrollc`. The Unity production profile targets Maincloud
+`asol`. The web client reads `VITE_SPACETIMEDB_DB` and defaults to
+`pentacles` in source. [July deployment record](TESTNET_DEPLOYMENT.md) · [Unity build tracker](UNITY_BUILD_TRACKER.md)
 
 ## 1. Preflight
 
@@ -39,7 +39,8 @@ git rev-parse --short HEAD
 git status --short
 
 node --version
-npm ci
+bun --version
+bun install --frozen-lockfile
 bun run test:all
 bun run test:live
 
@@ -69,11 +70,12 @@ counts. Do not print or copy personal, wallet, inventory, or natal rows into
 terminal logs or tickets:
 
 ```sh
-spacetime sql cookingwithcastrollc 'SELECT COUNT(*) FROM player'
-spacetime sql cookingwithcastrollc 'SELECT COUNT(*) FROM card'
-spacetime sql cookingwithcastrollc 'SELECT COUNT(*) FROM deck_slot'
-spacetime sql cookingwithcastrollc 'SELECT COUNT(*) FROM verified_solana_wallet'
-spacetime sql cookingwithcastrollc 'SELECT COUNT(*) FROM natal_decan'
+: "${SPACETIMEDB_SERVER:?Set the approved server}" "${SPACETIMEDB_DB:?Set the approved database}"
+spacetime sql --server "$SPACETIMEDB_SERVER" "$SPACETIMEDB_DB" 'SELECT COUNT(*) FROM player'
+spacetime sql --server "$SPACETIMEDB_SERVER" "$SPACETIMEDB_DB" 'SELECT COUNT(*) FROM card'
+spacetime sql --server "$SPACETIMEDB_SERVER" "$SPACETIMEDB_DB" 'SELECT COUNT(*) FROM deck_slot'
+spacetime sql --server "$SPACETIMEDB_SERVER" "$SPACETIMEDB_DB" 'SELECT COUNT(*) FROM verified_solana_wallet'
+spacetime sql --server "$SPACETIMEDB_SERVER" "$SPACETIMEDB_DB" 'SELECT COUNT(*) FROM natal_decan'
 ```
 
 Create a backup/export using the team’s approved SpacetimeDB backup process
@@ -86,10 +88,9 @@ data into tickets or chat.
 Publish without destructive conflict flags first:
 
 ```sh
-spacetime publish cookingwithcastrollc --project-path server
+spacetime publish --server "${SPACETIMEDB_SERVER:?set the approved server}" \
+  --module-path server --no-config --delete-data=never "${SPACETIMEDB_DB:?set the approved database}"
 ```
-
-If the installed CLI uses a different argument order, consult `spacetime publish --help`; preserve the same database name and `server` project path.
 
 If the command reports a schema/data conflict:
 
@@ -100,22 +101,28 @@ If the command reports a schema/data conflict:
 
 ## 4. Regenerate and verify bindings
 
-After a successful publish, regenerate TypeScript bindings from the published schema:
+Run the generators from the repository root at the reviewed source commit. Both
+read `server/`. The TypeScript generator includes private bindings for the
+owner-side workers.
 
 ```sh
-npm run gen
-git diff --exit-code
+bun run gen
+git status --short -- src/module_bindings
+git diff -- src/module_bindings
 ```
 
-`git diff --exit-code` should be clean. A generated-binding diff means the checked-in bindings do not match the published module; inspect it, commit the intended generated changes, and redeploy the frontend before continuing.
-
-If the Unity client is in release scope, regenerate its bindings too:
+For a release that includes Unity, use the C# wrapper. It generates the public
+bindings, applies the three SDK 2.10 enum-index fixes, and maintains asset GUIDs.
 
 ```sh
-spacetime generate --lang csharp --module-path server --out-dir unity/Assets/Autogen -y
+bun run gen:unity
+bun run check:unity
+git status --short -- unity/Assets/Autogen
+git diff -- unity/Assets/Autogen
 ```
 
-Review and commit any intended Unity binding changes separately.
+Review new, removed and modified files against the intended schema changes.
+The [Unity build tracker](UNITY_BUILD_TRACKER.md) records player-build evidence.
 
 ## 5. Authenticated Solana acceptance checks
 
@@ -165,7 +172,7 @@ All of the following must be true before declaring the backend migration complet
 
 - `cargo test --manifest-path server/Cargo.toml` passes.
 - The SpacetimeDB module publish succeeds without unapproved destructive data handling.
-- `npm run gen` produces no unexpected binding diff.
+- `bun run gen` produces the reviewed TypeScript bindings. For a Unity release, `bun run gen:unity` produces the reviewed C# bindings and asset metadata.
 - Wallet binding, private-table isolation, and live deck sync pass with real authenticated sessions.
 - A finalized devnet transaction is indexed and is idempotent on replay.
 - `bun run test:all` and `bun run test:live` pass after the backend publish.

@@ -15,7 +15,7 @@ namespace SpacetimeDB.Types
     {
         public sealed class ZoneHandle : RemoteTableHandle<EventContext, Zone>
         {
-            protected override string RemoteTableName => "zone";
+            public override string RemoteTableName => "zone";
 
             public sealed class ZoneIdUniqueIndex : UniqueIndexBase<byte>
             {
@@ -44,6 +44,11 @@ namespace SpacetimeDB.Types
         public global::SpacetimeDB.Col<Zone, Planet> Owner { get; }
         public global::SpacetimeDB.Col<Zone, int> Control { get; }
         public global::SpacetimeDB.Col<Zone, SpacetimeDB.Timestamp> UpdatedAt { get; }
+        public global::SpacetimeDB.Col<Zone, bool> InFlux { get; }
+        public global::SpacetimeDB.Col<Zone, byte> FluxLevel { get; }
+        public global::SpacetimeDB.Col<Zone, ushort> FluxConstellation { get; }
+        public global::SpacetimeDB.Col<Zone, SpacetimeDB.Identity> FluxTriggeredBy { get; }
+        public global::SpacetimeDB.Col<Zone, SpacetimeDB.Timestamp> FluxExpiresAt { get; }
 
         public ZoneCols(string tableName)
         {
@@ -52,6 +57,11 @@ namespace SpacetimeDB.Types
             Owner = new global::SpacetimeDB.Col<Zone, Planet>(tableName, "owner");
             Control = new global::SpacetimeDB.Col<Zone, int>(tableName, "control");
             UpdatedAt = new global::SpacetimeDB.Col<Zone, SpacetimeDB.Timestamp>(tableName, "updated_at");
+            InFlux = new global::SpacetimeDB.Col<Zone, bool>(tableName, "in_flux");
+            FluxLevel = new global::SpacetimeDB.Col<Zone, byte>(tableName, "flux_level");
+            FluxConstellation = new global::SpacetimeDB.Col<Zone, ushort>(tableName, "flux_constellation");
+            FluxTriggeredBy = new global::SpacetimeDB.Col<Zone, SpacetimeDB.Identity>(tableName, "flux_triggered_by");
+            FluxExpiresAt = new global::SpacetimeDB.Col<Zone, SpacetimeDB.Timestamp>(tableName, "flux_expires_at");
         }
     }
 

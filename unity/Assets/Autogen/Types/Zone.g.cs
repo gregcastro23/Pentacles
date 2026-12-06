@@ -23,13 +23,28 @@ namespace SpacetimeDB.Types
         public int Control;
         [DataMember(Name = "updated_at")]
         public SpacetimeDB.Timestamp UpdatedAt;
+        [DataMember(Name = "in_flux")]
+        public bool InFlux;
+        [DataMember(Name = "flux_level")]
+        public byte FluxLevel;
+        [DataMember(Name = "flux_constellation")]
+        public ushort? FluxConstellation;
+        [DataMember(Name = "flux_triggered_by")]
+        public SpacetimeDB.Identity? FluxTriggeredBy;
+        [DataMember(Name = "flux_expires_at")]
+        public SpacetimeDB.Timestamp? FluxExpiresAt;
 
         public Zone(
             byte ZoneId,
             ZoneKind Kind,
             Planet? Owner,
             int Control,
-            SpacetimeDB.Timestamp UpdatedAt
+            SpacetimeDB.Timestamp UpdatedAt,
+            bool InFlux,
+            byte FluxLevel,
+            ushort? FluxConstellation,
+            SpacetimeDB.Identity? FluxTriggeredBy,
+            SpacetimeDB.Timestamp? FluxExpiresAt
         )
         {
             this.ZoneId = ZoneId;
@@ -37,6 +52,11 @@ namespace SpacetimeDB.Types
             this.Owner = Owner;
             this.Control = Control;
             this.UpdatedAt = UpdatedAt;
+            this.InFlux = InFlux;
+            this.FluxLevel = FluxLevel;
+            this.FluxConstellation = FluxConstellation;
+            this.FluxTriggeredBy = FluxTriggeredBy;
+            this.FluxExpiresAt = FluxExpiresAt;
         }
 
         public Zone()

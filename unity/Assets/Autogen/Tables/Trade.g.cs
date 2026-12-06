@@ -15,7 +15,7 @@ namespace SpacetimeDB.Types
     {
         public sealed class TradeHandle : RemoteTableHandle<EventContext, Trade>
         {
-            protected override string RemoteTableName => "trade";
+            public override string RemoteTableName => "trade";
 
             public sealed class PartnerIndex : BTreeIndexBase<SpacetimeDB.Identity>
             {

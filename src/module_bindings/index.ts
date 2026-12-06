@@ -127,6 +127,7 @@ import BridgeTransferRow from "./bridge_transfer_table";
 import CardRow from "./card_table";
 import ClaimGrantRow from "./claim_grant_table";
 import CometRow from "./comet_table";
+import ConnectedSessionRow from "./connected_session_table";
 import ConstellationRow from "./constellation_table";
 import ConstellationBlockRow from "./constellation_block_table";
 import ConstellationLineRow from "./constellation_line_table";
@@ -191,6 +192,7 @@ import RoundStateRow from "./round_state_table";
 import RoundTimerRow from "./round_timer_table";
 import SeekerStateRow from "./seeker_state_table";
 import ServiceStatusRow from "./service_status_table";
+import SkyTickStateRow from "./sky_tick_state_table";
 import SkyTickTimerRow from "./sky_tick_timer_table";
 import StarAgentRow from "./star_agent_table";
 import StarNodeRow from "./star_node_table";
@@ -354,6 +356,17 @@ const tablesSchema = __schema({
       { name: 'comet_comet_id_key', constraint: 'unique', columns: ['cometId'] },
     ],
   }, CometRow),
+  connectedSession: __table({
+    name: 'connected_session',
+    indexes: [
+      { accessor: 'identity', name: 'connected_session_identity_idx_btree', algorithm: 'btree', columns: [
+        'identity',
+      ] },
+    ],
+    constraints: [
+      { name: 'connected_session_identity_key', constraint: 'unique', columns: ['identity'] },
+    ],
+  }, ConnectedSessionRow),
   constellation: __table({
     name: 'constellation',
     indexes: [
@@ -1082,6 +1095,17 @@ const tablesSchema = __schema({
       { name: 'service_status_service_key', constraint: 'unique', columns: ['service'] },
     ],
   }, ServiceStatusRow),
+  skyTickState: __table({
+    name: 'sky_tick_state',
+    indexes: [
+      { accessor: 'id', name: 'sky_tick_state_id_idx_btree', algorithm: 'btree', columns: [
+        'id',
+      ] },
+    ],
+    constraints: [
+      { name: 'sky_tick_state_id_key', constraint: 'unique', columns: ['id'] },
+    ],
+  }, SkyTickStateRow),
   skyTickTimer: __table({
     name: 'sky_tick_timer',
     indexes: [
@@ -1462,6 +1486,8 @@ type __SchemaWithTableAccessorAliases = Omit<typeof tablesSchema.schemaType, "ta
     readonly "bridge_transfer": Omit<typeof tablesSchema.schemaType.tables["bridgeTransfer"], "accessorName"> & { readonly accessorName: "bridge_transfer" };
     /** @deprecated Use `claimGrant` instead. This alias will be removed in the next major version. */
     readonly "claim_grant": Omit<typeof tablesSchema.schemaType.tables["claimGrant"], "accessorName"> & { readonly accessorName: "claim_grant" };
+    /** @deprecated Use `connectedSession` instead. This alias will be removed in the next major version. */
+    readonly "connected_session": Omit<typeof tablesSchema.schemaType.tables["connectedSession"], "accessorName"> & { readonly accessorName: "connected_session" };
     /** @deprecated Use `constellationBlock` instead. This alias will be removed in the next major version. */
     readonly "constellation_block": Omit<typeof tablesSchema.schemaType.tables["constellationBlock"], "accessorName"> & { readonly accessorName: "constellation_block" };
     /** @deprecated Use `constellationLine` instead. This alias will be removed in the next major version. */
@@ -1566,6 +1592,8 @@ type __SchemaWithTableAccessorAliases = Omit<typeof tablesSchema.schemaType, "ta
     readonly "seeker_state": Omit<typeof tablesSchema.schemaType.tables["seekerState"], "accessorName"> & { readonly accessorName: "seeker_state" };
     /** @deprecated Use `serviceStatus` instead. This alias will be removed in the next major version. */
     readonly "service_status": Omit<typeof tablesSchema.schemaType.tables["serviceStatus"], "accessorName"> & { readonly accessorName: "service_status" };
+    /** @deprecated Use `skyTickState` instead. This alias will be removed in the next major version. */
+    readonly "sky_tick_state": Omit<typeof tablesSchema.schemaType.tables["skyTickState"], "accessorName"> & { readonly accessorName: "sky_tick_state" };
     /** @deprecated Use `skyTickTimer` instead. This alias will be removed in the next major version. */
     readonly "sky_tick_timer": Omit<typeof tablesSchema.schemaType.tables["skyTickTimer"], "accessorName"> & { readonly accessorName: "sky_tick_timer" };
     /** @deprecated Use `starAgent` instead. This alias will be removed in the next major version. */
@@ -1637,6 +1665,7 @@ const tableAccessorAliases = {
   "ar_constellation_capture": "arConstellationCapture",
   "bridge_transfer": "bridgeTransfer",
   "claim_grant": "claimGrant",
+  "connected_session": "connectedSession",
   "constellation_block": "constellationBlock",
   "constellation_line": "constellationLine",
   "constellation_resolution": "constellationResolution",
@@ -1689,6 +1718,7 @@ const tableAccessorAliases = {
   "round_timer": "roundTimer",
   "seeker_state": "seekerState",
   "service_status": "serviceStatus",
+  "sky_tick_state": "skyTickState",
   "sky_tick_timer": "skyTickTimer",
   "star_agent": "starAgent",
   "star_node": "starNode",
@@ -1746,6 +1776,8 @@ export type DbView = __DbViewBase & {
   readonly "bridge_transfer": __DbViewBase["bridgeTransfer"];
   /** @deprecated Use `claimGrant` instead. This alias will be removed in the next major version. */
   readonly "claim_grant": __DbViewBase["claimGrant"];
+  /** @deprecated Use `connectedSession` instead. This alias will be removed in the next major version. */
+  readonly "connected_session": __DbViewBase["connectedSession"];
   /** @deprecated Use `constellationBlock` instead. This alias will be removed in the next major version. */
   readonly "constellation_block": __DbViewBase["constellationBlock"];
   /** @deprecated Use `constellationLine` instead. This alias will be removed in the next major version. */
@@ -1850,6 +1882,8 @@ export type DbView = __DbViewBase & {
   readonly "seeker_state": __DbViewBase["seekerState"];
   /** @deprecated Use `serviceStatus` instead. This alias will be removed in the next major version. */
   readonly "service_status": __DbViewBase["serviceStatus"];
+  /** @deprecated Use `skyTickState` instead. This alias will be removed in the next major version. */
+  readonly "sky_tick_state": __DbViewBase["skyTickState"];
   /** @deprecated Use `skyTickTimer` instead. This alias will be removed in the next major version. */
   readonly "sky_tick_timer": __DbViewBase["skyTickTimer"];
   /** @deprecated Use `starAgent` instead. This alias will be removed in the next major version. */
@@ -1914,6 +1948,8 @@ export type Tables = __TablesBase & {
   readonly "bridge_transfer": __TablesBase["bridgeTransfer"];
   /** @deprecated Use `claimGrant` instead. This alias will be removed in the next major version. */
   readonly "claim_grant": __TablesBase["claimGrant"];
+  /** @deprecated Use `connectedSession` instead. This alias will be removed in the next major version. */
+  readonly "connected_session": __TablesBase["connectedSession"];
   /** @deprecated Use `constellationBlock` instead. This alias will be removed in the next major version. */
   readonly "constellation_block": __TablesBase["constellationBlock"];
   /** @deprecated Use `constellationLine` instead. This alias will be removed in the next major version. */
@@ -2018,6 +2054,8 @@ export type Tables = __TablesBase & {
   readonly "seeker_state": __TablesBase["seekerState"];
   /** @deprecated Use `serviceStatus` instead. This alias will be removed in the next major version. */
   readonly "service_status": __TablesBase["serviceStatus"];
+  /** @deprecated Use `skyTickState` instead. This alias will be removed in the next major version. */
+  readonly "sky_tick_state": __TablesBase["skyTickState"];
   /** @deprecated Use `skyTickTimer` instead. This alias will be removed in the next major version. */
   readonly "sky_tick_timer": __TablesBase["skyTickTimer"];
   /** @deprecated Use `starAgent` instead. This alias will be removed in the next major version. */

@@ -12,12 +12,12 @@ namespace SpacetimeDB.Types
 {
     public sealed partial class RemoteReducers : RemoteBase
     {
-        public delegate void RecordStarStakeHandler(ReducerEventContext ctx, uint starId, ulong principalUsdc, U128 shares);
+        public delegate void RecordStarStakeHandler(ReducerEventContext ctx, SpacetimeDB.Types.BridgeChain chain, string txHash, string stakerPubkey, uint starId, ulong principalUsdc, U128 shares);
         public event RecordStarStakeHandler? OnRecordStarStake;
 
-        public void RecordStarStake(uint starId, ulong principalUsdc, U128 shares)
+        public void RecordStarStake(SpacetimeDB.Types.BridgeChain chain, string txHash, string stakerPubkey, uint starId, ulong principalUsdc, U128 shares)
         {
-            conn.InternalCallReducer(new Reducer.RecordStarStake(starId, principalUsdc, shares));
+            conn.InternalCallReducer(new Reducer.RecordStarStake(chain, txHash, stakerPubkey, starId, principalUsdc, shares));
         }
 
         public bool InvokeRecordStarStake(ReducerEventContext ctx, Reducer.RecordStarStake args)
@@ -36,6 +36,9 @@ namespace SpacetimeDB.Types
             }
             OnRecordStarStake(
                 ctx,
+                args.Chain,
+                args.TxHash,
+                args.StakerPubkey,
                 args.StarId,
                 args.PrincipalUsdc,
                 args.Shares
@@ -50,6 +53,12 @@ namespace SpacetimeDB.Types
         [DataContract]
         public sealed partial class RecordStarStake : Reducer, IReducerArgs
         {
+            [DataMember(Name = "chain")]
+            public BridgeChain Chain;
+            [DataMember(Name = "tx_hash")]
+            public string TxHash;
+            [DataMember(Name = "staker_pubkey")]
+            public string StakerPubkey;
             [DataMember(Name = "star_id")]
             public uint StarId;
             [DataMember(Name = "principal_usdc")]
@@ -58,11 +67,17 @@ namespace SpacetimeDB.Types
             public U128 Shares;
 
             public RecordStarStake(
+                BridgeChain Chain,
+                string TxHash,
+                string StakerPubkey,
                 uint StarId,
                 ulong PrincipalUsdc,
                 U128 Shares
             )
             {
+                this.Chain = Chain;
+                this.TxHash = TxHash;
+                this.StakerPubkey = StakerPubkey;
                 this.StarId = StarId;
                 this.PrincipalUsdc = PrincipalUsdc;
                 this.Shares = Shares;
@@ -70,6 +85,8 @@ namespace SpacetimeDB.Types
 
             public RecordStarStake()
             {
+                this.TxHash = "";
+                this.StakerPubkey = "";
             }
 
             string IReducerArgs.ReducerName => "record_star_stake";

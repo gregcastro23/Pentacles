@@ -15,7 +15,7 @@ namespace SpacetimeDB.Types
     {
         public sealed class VerifiedSolanaWalletHandle : RemoteTableHandle<EventContext, VerifiedSolanaWallet>
         {
-            protected override string RemoteTableName => "verified_solana_wallet";
+            public override string RemoteTableName => "verified_solana_wallet";
 
             public sealed class IdentityUniqueIndex : UniqueIndexBase<SpacetimeDB.Identity>
             {

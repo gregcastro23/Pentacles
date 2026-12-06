@@ -15,7 +15,7 @@ namespace SpacetimeDB.Types
     {
         public sealed class RoundParticipantHandle : RemoteTableHandle<EventContext, RoundParticipant>
         {
-            protected override string RemoteTableName => "round_participant";
+            public override string RemoteTableName => "round_participant";
 
             public sealed class IdUniqueIndex : UniqueIndexBase<ulong>
             {

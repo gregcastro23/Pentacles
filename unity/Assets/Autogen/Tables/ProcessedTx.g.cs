@@ -15,7 +15,7 @@ namespace SpacetimeDB.Types
     {
         public sealed class ProcessedTxHandle : RemoteTableHandle<EventContext, ProcessedTx>
         {
-            protected override string RemoteTableName => "processed_tx";
+            public override string RemoteTableName => "processed_tx";
 
             public sealed class TxHashUniqueIndex : UniqueIndexBase<string>
             {

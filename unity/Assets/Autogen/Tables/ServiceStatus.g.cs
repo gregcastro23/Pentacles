@@ -15,7 +15,7 @@ namespace SpacetimeDB.Types
     {
         public sealed class ServiceStatusHandle : RemoteTableHandle<EventContext, ServiceStatus>
         {
-            protected override string RemoteTableName => "service_status";
+            public override string RemoteTableName => "service_status";
 
             public sealed class ServiceUniqueIndex : UniqueIndexBase<string>
             {

@@ -15,7 +15,7 @@ namespace SpacetimeDB.Types
     {
         public sealed class StarAgentHandle : RemoteTableHandle<EventContext, StarAgent>
         {
-            protected override string RemoteTableName => "star_agent";
+            public override string RemoteTableName => "star_agent";
 
             public sealed class HipIdUniqueIndex : UniqueIndexBase<uint>
             {

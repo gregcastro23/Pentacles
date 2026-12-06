@@ -15,7 +15,7 @@ namespace SpacetimeDB.Types
     {
         public sealed class CardHandle : RemoteTableHandle<EventContext, Card>
         {
-            protected override string RemoteTableName => "card";
+            public override string RemoteTableName => "card";
 
             public sealed class CardIdUniqueIndex : UniqueIndexBase<ulong>
             {

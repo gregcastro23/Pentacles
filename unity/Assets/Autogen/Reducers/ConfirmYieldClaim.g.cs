@@ -12,12 +12,12 @@ namespace SpacetimeDB.Types
 {
     public sealed partial class RemoteReducers : RemoteBase
     {
-        public delegate void ConfirmYieldClaimHandler(ReducerEventContext ctx, string txHash, ulong stakeId, ulong claimNonce);
+        public delegate void ConfirmYieldClaimHandler(ReducerEventContext ctx, SpacetimeDB.Types.BridgeChain chain, string txHash, ulong stakeId, ulong claimNonce);
         public event ConfirmYieldClaimHandler? OnConfirmYieldClaim;
 
-        public void ConfirmYieldClaim(string txHash, ulong stakeId, ulong claimNonce)
+        public void ConfirmYieldClaim(SpacetimeDB.Types.BridgeChain chain, string txHash, ulong stakeId, ulong claimNonce)
         {
-            conn.InternalCallReducer(new Reducer.ConfirmYieldClaim(txHash, stakeId, claimNonce));
+            conn.InternalCallReducer(new Reducer.ConfirmYieldClaim(chain, txHash, stakeId, claimNonce));
         }
 
         public bool InvokeConfirmYieldClaim(ReducerEventContext ctx, Reducer.ConfirmYieldClaim args)
@@ -36,6 +36,7 @@ namespace SpacetimeDB.Types
             }
             OnConfirmYieldClaim(
                 ctx,
+                args.Chain,
                 args.TxHash,
                 args.StakeId,
                 args.ClaimNonce
@@ -50,6 +51,8 @@ namespace SpacetimeDB.Types
         [DataContract]
         public sealed partial class ConfirmYieldClaim : Reducer, IReducerArgs
         {
+            [DataMember(Name = "chain")]
+            public BridgeChain Chain;
             [DataMember(Name = "tx_hash")]
             public string TxHash;
             [DataMember(Name = "stake_id")]
@@ -58,11 +61,13 @@ namespace SpacetimeDB.Types
             public ulong ClaimNonce;
 
             public ConfirmYieldClaim(
+                BridgeChain Chain,
                 string TxHash,
                 ulong StakeId,
                 ulong ClaimNonce
             )
             {
+                this.Chain = Chain;
                 this.TxHash = TxHash;
                 this.StakeId = StakeId;
                 this.ClaimNonce = ClaimNonce;
