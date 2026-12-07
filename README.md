@@ -16,6 +16,8 @@ capturable zones, fought over star-by-star.
 > Railway feeder deployment, including the repeatable release and smoke-test
 > procedure. These resources are development infrastructure, not mainnet.
 
+The [ASOL integration guide](docs/ASOL_INTEGRATION.md) covers Solana custody, settlement, pool trading and the unsigned mainnet handover.
+
 ```
 Pentacles/
 ├── Pentacles_GDD.html          # the Game Design Document — open in a browser

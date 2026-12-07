@@ -1,65 +1,50 @@
-// ============================================================
-// Pentacles — Alchm Chart trade provider (Solana-native)
-// ============================================================
-// The bridge the chart calls to quote and execute trades on constellation pools.
-
+// The chart reviews exact-input ASOL quotes before requesting wallet approval.
 import { ESMS, ESMS_DECIMALS, readEsmsBalances } from './esms.js'
-import { quoteSwap, toEsms, swap as execSwap } from './dex.js'
+import { formatUnits, parseUnits } from './esms-units.js'
+import { quoteSwap, swap as execSwap, minOut } from './dex.js'
 import wallet from './wallet.js'
 
-export function makeTradeProvider() {
+const SLIPPAGE_BPS = 100
+const formatAtoms = atoms => formatUnits(atoms, ESMS_DECIMALS)
+
+export function makeTradeProvider({ account = wallet, quoteSwapAmount = quoteSwap, executeSwap = execSwap } = {}) {
+  const issuedQuotes = new WeakSet()
   return {
-    capabilities: () => ({ sponsored: false, solana: true }),
-    address: () => wallet.solanaAddress,
-    traderAddress: () => wallet.solanaAddress,
+    capabilities: () => ({ sponsored: false, solana: true, canTrade: Boolean(import.meta.env.VITE_ASOL_BASE_URL && account.solanaAddress && account.solanaProvider?.signTransaction) }),
+    address: () => account.solanaAddress,
+    traderAddress: () => account.solanaAddress,
     esmsMeta: ESMS,
 
-    /** The trading account's four ESMS balances as numbers. */
     async esmsBalances() {
-      try {
-        const r = await readEsmsBalances(wallet.solanaAddress)
-        return r.map((b, i) => ({
-          id: i,
-          name: ESMS[i].name,
-          glyph: ESMS[i].glyph,
-          color: ESMS[i].color,
-          raw: b.raw,
-          num: Number(b.formatted),
-        }))
-      } catch {
-        return ESMS.map((m, i) => ({
-          id: i,
-          name: m.name,
-          glyph: m.glyph,
-          color: m.color,
-          raw: 0n,
-          num: 0,
-          error: true,
-        }))
-      }
+      if (!account.solanaAddress) throw new Error('Connect a Solana wallet to view trading balances.')
+      const balances = await readEsmsBalances(account.solanaAddress)
+      return balances.map((balance, i) => ({ ...ESMS[i], ...balance }))
     },
 
-    /** Quote an exact-in swap; returns {outNum, outRaw, impact} or null. */
     async quote(pool, inId, inAmtHuman) {
-      const inAmt = toEsms(inAmtHuman)
-      if (inAmt <= 0n) return null
-      const out = await quoteSwap(pool.constId, inId, inAmt)
-      if (out == null) return null
-      const outNum = Number(out) / (10 ** ESMS_DECIMALS)
-      const inNum = Number(inAmtHuman)
-      const spot = pool.spot
-      let ideal = null
-      if (spot) ideal = inId === pool.elemA ? inNum * spot : inNum / spot
-      const impact = ideal && ideal > 0 ? Math.max(0, 1 - outNum / ideal) : null
-      return { outNum, outRaw: out, impact }
+      const owner = account.solanaAddress
+      if (!owner) throw new Error('Connect a Solana wallet to review a swap.')
+      const inRaw = parseUnits(inAmtHuman, ESMS_DECIMALS)
+      if (inRaw <= 0n) throw new Error('Enter a positive amount.')
+      const outRaw = await quoteSwapAmount(pool.constId, inId, inRaw, SLIPPAGE_BPS)
+      if (!outRaw || account.solanaAddress !== owner) return null
+      const minOutRaw = minOut(outRaw, SLIPPAGE_BPS)
+      if (!minOutRaw) throw new Error('This amount is too small for a protected swap.')
+      const quote = Object.freeze({
+        owner, constId: pool.constId, inId, inRaw, minOutRaw,
+        outFormatted: formatAtoms(outRaw), minOutFormatted: formatAtoms(minOutRaw), slippageBps: SLIPPAGE_BPS,
+      })
+      issuedQuotes.add(quote)
+      return quote
     },
 
-    /** Execute a swap on the constellation pool. */
-    async swap({ pool, inId, inAmtHuman, slippageBps = 100 }) {
-      const inAmt = toEsms(inAmtHuman)
-      const out = await quoteSwap(pool.constId, inId, inAmt)
-      const minOutAmt = (out ?? 0n) * BigInt(10000 - slippageBps) / 10000n
-      return execSwap({ constId: pool.constId, inId, inAmt, minOutAmt })
+    async swap({ pool, inId, inAmtHuman, quote, observer }) {
+      if (!issuedQuotes.has(quote) || quote.owner !== account.solanaAddress ||
+          quote.constId !== pool.constId || quote.inId !== inId || quote.inRaw !== parseUnits(inAmtHuman, ESMS_DECIMALS)) {
+        throw new Error('Review a new quote for this wallet, pair and amount.')
+      }
+      issuedQuotes.delete(quote)
+      return executeSwap({ constId: quote.constId, inId: quote.inId, inAmt: quote.inRaw, minOutAmt: quote.minOutRaw, observer })
     },
   }
 }

@@ -1,5 +1,7 @@
 # Pentacles → Solana Mainnet Conformance
 
+This historical report describes the legacy Pentacles program. For current custody, issuance, and governance procedures, see the [ASOL integration guide](ASOL_INTEGRATION.md).
+
 **Status:** prep complete, not deployed. Nothing in this pass touches a live
 cluster or the production SpacetimeDB module. Every cutover step below is a
 separate, deliberate act.
@@ -82,7 +84,7 @@ Added / fixed (Hardened via Phase 5 StarVault Review):
 - **Infallible saturating checkpoint (P1).** `checkpoint_position` is infallible,
   using `saturating_mul` and `saturating_add` and clamping `u128` narrowing to
   `u64::MAX`. An accounting overflow cannot brick or hold user withdrawals hostage.
-  Enforced by rate ceiling `MAX_RATE_ATOMS_PER_USDC_DAY = 1_000_000_0000` (100k ESMS/USDC/day).
+  Enforced by the compiled ceiling `MAX_RATE_ATOMS_PER_USDC_DAY = 1_000_000_0000` (1 million ESMS/USDC/day). The ASOL mainnet operational cap is 500 atoms (0.0500 ESMS/USDC/day).
 - **Forward-only yield accumulator (P2).** `GameAuthority` maintains a global
   `yield_index: u128` and `index_updated_at: i64`. `configure_star_vault` settles
   the index to `now` at the old rate before updating the rate ceiling. `StakePosition`

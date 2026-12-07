@@ -192,7 +192,7 @@ async function acProviders() {
       lonAt: (body, date) => (sky.lonAt ? sky.lonAt(body, date) : 0),
     },
     amm: {
-      sourceLabel: 'Simulated pool reserves · separate from your training wallet',
+      sourceLabel: 'ASOL on-chain reserves · constellations with the same element pair share one pool',
       readAllPools: () => dexModule.readAllPools(),
       toNumber: (raw) => {
         try { return Number(raw ?? 0) / (10 ** ESMS_DECIMALS) } catch { return 0 }
@@ -910,6 +910,8 @@ function boot() {
   // Keep account positions separate from the classic sky refresh renderer.
   let poolsModule;
   const loadPoolsUI = () => {
+    import('./web3/asol-staking-ui.js').then(m => m.refreshAsolStakes())
+      .catch(e => console.warn('[Pentacles] ASOL panel unavailable', e));
     poolsModule ||= import('./web3/pools-ui.js').catch(error => {
       poolsModule = null;
       throw error;

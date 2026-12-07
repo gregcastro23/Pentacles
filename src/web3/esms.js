@@ -2,6 +2,7 @@
 // Pentacles — ESMS balances (live Solana Token-2022 read + simulation)
 // ============================================================
 
+import { formatUnits } from './esms-units.js'
 import { readSolanaEsmsBalances } from './solana.js'
 
 export const ESMS_DECIMALS = 4 // Solana Token-2022 ASOL mints
@@ -71,7 +72,7 @@ export async function readEsmsBalances(solanaAddress) {
   if (!solanaAddress) return simEsmsBalances('guest')
   const rawBalances = await readSolanaEsmsBalances(solanaAddress)
   return rawBalances.map((atoms) => {
-    const formatted = (Number(atoms) / 10_000).toFixed(2)
+    const formatted = formatUnits(atoms, ESMS_DECIMALS)
     return { raw: atoms, formatted }
   })
 }
