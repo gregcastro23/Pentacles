@@ -45,6 +45,7 @@
 // HEALTH_INTERVAL_MS, WTEN_BACKEND_URL, and PLANETARY_AGENTS_BACKEND_URL (via
 // brain.ts) for the health loop.
 
+import { logError, redactLogText } from "./log-error";
 import { cliCall, resolveFeederEnv } from "./spacetime-cli";
 import { BRAIN_PRIMARY_URL as PA_URL } from "./brain";
 
@@ -75,13 +76,13 @@ const children = new Map<string, ReturnType<typeof Bun.spawn>>(); // name → li
 const pendingRestarts = new Set<ReturnType<typeof setTimeout>>(); // timers to cancel on shutdown
 
 function log(line: string): void {
-  console.log(`[all] ${line}`);
+  console.log(`[all] ${redactLogText(line)}`);
 }
 
 // Re-emit a child's stream line-by-line with its service prefix. Buffering on
 // newlines keeps interleaved children from shredding each other's output; a
 // trailing partial line is flushed when the stream closes.
-async function pipePrefixed(
+export async function pipePrefixed(
   stream: ReadableStream<Uint8Array>,
   prefix: string,
   sink: (line: string) => void,
@@ -96,14 +97,14 @@ async function pipePrefixed(
       buf += decoder.decode(value, { stream: true });
       let nl: number;
       while ((nl = buf.indexOf("\n")) !== -1) {
-        sink(`[${prefix}] ${buf.slice(0, nl)}`);
+        sink(`[${prefix}] ${redactLogText(buf.slice(0, nl))}`);
         buf = buf.slice(nl + 1);
       }
     }
   } catch {
     /* stream torn down mid-read on child exit — nothing to do */
   }
-  if (buf) sink(`[${prefix}] ${buf}`);
+  if (buf) sink(`[${prefix}] ${redactLogText(buf)}`);
 }
 
 // Start one service and keep it alive forever (until shutdown). The backoff
@@ -170,7 +171,7 @@ async function reportServiceHealth(
   detail: string,
   latencyMs: number,
 ): Promise<void> {
-  detail = detail.slice(0, 200);
+  detail = redactLogText(detail).slice(0, 200);
   latencyMs = Math.max(0, Math.min(0xffffffff, Math.round(latencyMs))); // u32 clamp
   if (SPACETIME_TOKEN) {
     const res = await fetch(`${SPACETIMEDB_URI}/v1/database/${DB}/call/report_service_health`, {
@@ -199,9 +200,9 @@ async function probeHealth(base: string): Promise<{ healthy: boolean; detail: st
     const res = await fetch(`${base}/health`, { signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) });
     const latencyMs = Date.now() - t0;
     if (!res.ok) return { healthy: false, detail: `HTTP ${res.status}`, latencyMs };
-    return { healthy: true, detail: (await res.text().catch(() => "ok")).slice(0, 200), latencyMs };
+    return { healthy: true, detail: redactLogText(await res.text().catch(() => "ok")).slice(0, 200), latencyMs };
   } catch (err) {
-    const msg = ((err as Error)?.message || String(err)).split("\n")[0];
+    const msg = logError(err).split("\n")[0];
     return { healthy: false, detail: msg, latencyMs: Date.now() - t0 };
   }
 }
@@ -237,7 +238,7 @@ async function healthPass(): Promise<void> {
       // (usually transient) write problem — e.g. a maincloud outage. Log and
       // carry on; never crash. Persistent repeats deserve investigation.
       log(
-        `health report "${service}" not written (${((err as Error).message || String(err)).split("\n")[0]}) — ` +
+        `health report "${service}" not written (${logError(err).split("\n")[0]}) — ` +
           `transient unless it repeats.`,
       );
     }

@@ -4,6 +4,8 @@
 // "safe lookup" patch, connect and silently handle nothing).
 import { describe, expect, test } from "bun:test";
 import fs from "node:fs";
+import { logError } from "../feeder/log-error";
+import { pipePrefixed } from "../feeder/all";
 import { feedTableAccessor, startFeed } from "../feeder/stdb-feed";
 
 const FEEDER_DIR = new URL("../feeder/", import.meta.url);
@@ -71,5 +73,32 @@ describe("nextReconnectDelayMs", () => {
       expect(max).toBeGreaterThanOrEqual(min);
       expect(max).toBeLessThanOrEqual(60_000);
     }
+  });
+});
+
+describe("connection error logging", () => {
+  test("retains diagnostics without WebSocket tokens or bearer credentials", () => {
+    const message = logError(new Error("503 database paused wss://host/db/subscribe?token=secret.jwt.value&compression=None"));
+    expect(message).toBe("503 database paused wss://host/db/subscribe?token=[redacted]&compression=None");
+    expect(logError({ message: "Authorization: Bearer abc+/==" })).toBe("Authorization: Bearer [redacted]");
+    expect(logError({ token: "private" })).toBe("Unknown error");
+    expect(logError("auth rejected eyJhcg.eyJzdWI.example")).toBe("auth rejected [redacted JWT]");
+  });
+
+  test("supervisor sanitizes SDK output across chunks and the final partial line", async () => {
+    const chunks = ["connection wss://host?access_token=pri", "vate&compression=none\nAuthorization: Bear", "er second"];
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+        controller.close();
+      },
+    });
+    const lines: string[] = [];
+    await pipePrefixed(stream, "oracle", line => lines.push(line));
+    expect(lines).toEqual([
+      "[oracle] connection wss://host?access_token=[redacted]&compression=none",
+      "[oracle] Authorization: Bearer [redacted]",
+    ]);
   });
 });

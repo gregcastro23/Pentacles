@@ -18,6 +18,7 @@
 // not already in flight — the same in-flight set guards both paths, and a row a
 // service is deliberately holding (e.g. the oracle's rate-limit queue keeps its
 // processRequest parked) stays in-flight and is never double-enqueued.
+import { logError } from "./log-error";
 import { DbConnection, tables } from "../src/module_bindings";
 import { normalizeWsRow } from "../src/net/ws-normalize.js";
 
@@ -228,7 +229,7 @@ export function startFeed(opts: FeedOptions): void {
       try {
         await opts.onRow(row);
       } catch (err) {
-        console.error(`[${label}] onRow error for ${opts.idField}=${id}:`, (err as Error).message);
+        console.error(`[${label}] onRow error for ${opts.idField}=${id}:`, logError(err));
       } finally {
         inFlight.delete(id);
         recentlyDone.set(id, Date.now());
@@ -277,23 +278,23 @@ export function startFeed(opts: FeedOptions): void {
               // reading a private table) leaves the socket open and the feed
               // idle. Exit, so the supervisor restarts it with backoff and
               // reports it down meanwhile.
-              console.error(`[${label}] subscription error:`, ctx?.event ?? "unknown", "(exiting; the supervisor restarts this feed)");
+              console.error(`[${label}] subscription error:`, logError(ctx?.event), "(exiting; the supervisor restarts this feed)");
               process.exit(1);
             })
             .subscribe([opts.query]);
         })
         .onConnectError((_ctx: unknown, err: any) => {
-          console.error(`[${label}] connect error:`, err?.message ?? err);
+          console.error(`[${label}] connect error:`, logError(err));
           scheduleReconnect();
         })
         .onDisconnect((_ctx: unknown, err: any) => {
-          console.warn(`[${label}] disconnected${err ? ": " + err.message : ""}; reconnecting…`);
+          console.warn(`[${label}] disconnected${err ? ": " + logError(err) : ""}; reconnecting…`);
           scheduleReconnect();
         });
       if (opts.token) builder = builder.withToken(opts.token);
       builder.build();
     } catch (err) {
-      console.error(`[${label}] failed to build connection:`, (err as Error).message);
+      console.error(`[${label}] failed to build connection:`, logError(err));
       scheduleReconnect();
     }
   };
@@ -313,7 +314,7 @@ export function startFeed(opts: FeedOptions): void {
         if (picked) console.log(`[${label}] re-sweep: re-dispatched ${picked} stale row(s).`);
       } catch (err) {
         // Read-only + retried in RESWEEP_MS anyway — warn, never crash the feed.
-        console.warn(`[${label}] re-sweep failed:`, (err as Error).message);
+        console.warn(`[${label}] re-sweep failed:`, logError(err));
       }
     }, resweepMs);
   }
