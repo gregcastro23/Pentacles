@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "engine": "alchm-crucible",
+  "repoName": "Pentacles",
+  "headSha": "ff5ffc4b7fc6000baf33adf0c4d6bc02411c6a63",
+  "branch": "main",
+  "updatedAt": "2026-12-23T00:16:39.255Z",
+  "sealSha256": "c661cca7c35bc8b50c08e66e68fce9d86bc4d5e427d8ac2cbab0e23fbc1d662e",
+  "health": {
+    "overall": 41,
+    "typeSafety": 0,
+    "lintHygiene": 0,
+    "boundarySafety": 93,
+    "architecture": 52,
+    "gitReadiness": 100
+  },
+  "metrics": {
+    "asAnyProduction": 198,
+    "asAnyTest": 607,
+    "asUnknownAsProduction": 2,
+    "asUnknownAsTest": 2,
+    "singleAsProduction": 189,
+    "singleAsTest": 129,
+    "asConstInfo": 48,
+    "nonNullBangProduction": 151,
+    "nonNullBangTest": 637,
+    "wireJsonCastsProduction": 2,
+    "wireJsonCastsTest": 1,
+    "jsonParseCastsProduction": 3,
+    "jsonParseCastsTest": 1,
+    "unvalidatedRequestBodies": 0,
+    "deadModules": 12,
+    "untrackedSourceFiles": 0,
+    "migrationCollisions": 0,
+    "tscErrors": 0,
+    "tscErrorsByCode": {},
+    "eslintErrors": 532,
+    "eslintWarnings": 256,
+    "eslintByRule": {
+      "no-empty": 76,
+      "no-undef": 532,
+      "no-unused-vars": 142,
+      "no-var": 14,
+      "prefer-const": 24
+    }
+  },
+  "zeroGates": [
+    "migrationCollisions",
+    "tscErrors",
+    "untrackedSourceFiles",
+    "unvalidatedRequestBodies"
+  ]
+}
