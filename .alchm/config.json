@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "maxLowRiskLines": 150,
+  "highRiskGlobs": [
+    "server/src/**",
+    "contracts/**",
+    "programs/**",
+    "Anchor.toml",
+    "Cargo.toml",
+    "**/Cargo.toml",
+    ".env*",
+    "**/*.sql",
+    "src/idl/**",
+    "src/lib/solana*",
+    "src/web3/solana*",
+    "src/web3/esms*",
+    "src/crucible/**"
+  ],
+  "highRiskDiffPatterns": [
+    "\\b(?:ESMS_RAW_SCALE|ExtraAccountMetaList|ledger_to_solana_atoms|sol_transfer|burn_and_mint)\\b"
+  ]
+}
